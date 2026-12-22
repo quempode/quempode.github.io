@@ -12,7 +12,7 @@ const data = s => new Date(s + 'T12:00').toLocaleDateString('pt-BR', { weekday: 
 const reais = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: v % 1 ? 2 : 0 });
 const dinheiro = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const fone = f => f.replace(/^(\d\d)(\d+)(\d{4})$/, '($1) $2-$3');
-let sb, user = null, perfil = null, vagas = [], minhas = new Set(), emailCodigo = '', vez = 0;
+let sb, user = null, perfil = null, vagas = [], minhas = new Set(), emailCodigo = '', emailLogin = '', entrada = '', vez = 0; // entrada: '' = e-mail e senha, 'criar' ou 'esqueci' = código no e-mail
 
 // ===== avisos =====
 let relogio;
@@ -21,6 +21,9 @@ function traduzir(e) {
   const t = e?.message || '';
   if (e?.code === 'P0001') return t;
   if (/rate limit|security purposes|too many/i.test(t)) return 'Muitos pedidos seguidos. Espere um minuto e tente de novo.';
+  if (/signups not allowed/i.test(t)) return 'Não achei cadastro com esse e-mail. Confira ou toque em "Criar cadastro".';
+  if (/different from the old/i.test(t)) return 'Essa já é a sua senha. Escolha outra.';
+  if (/weak|password should/i.test(t)) return 'Essa senha é fraca. Misture letras e números.';
   if (/expired|invalid.*(token|otp)|token/i.test(t)) return 'Código errado ou vencido. Confira ou peça outro.';
   if (/fetch|network|load failed/i.test(t)) return 'Sem conexão com a internet. Tente de novo.';
   if (/check|invalid input|null value/i.test(t)) return 'Algum campo está incompleto ou errado. Confira e tente de novo.';
@@ -150,10 +153,26 @@ const telas = {
   },
   async entrar() {
     if (user) { ir(perfil ? './' : './?p=perfil', true); return null; }
-    cabecalho('Entrar', 'Entre com seu e-mail. Você recebe um código, sem senha.');
-    return [emailCodigo ? `<form id="f-codigo" class="form estreito"><h1 class="todo">Digite o código</h1><p class="todo">Enviamos um código para <b>${esc(emailCodigo)}</b>. Se não achar, olhe a caixa de spam.</p>
-      <label class="todo">Código<input id="e-codigo" class="codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,10}" maxlength="10" required></label><div class="todo acoes"><button>Entrar</button><button type="button" class="claro" data-acao="outro-email">Trocar e-mail ou pedir outro código</button></div></form>`
-      : `<form id="f-email" class="form estreito">${motivo() ? `<h1 class="todo">Cadastre-se ou faça login ${motivo()}</h1><p class="todo">É grátis e rápido. Digite seu e-mail: você recebe um código e entra, sem senha. Já tem cadastro? Use o mesmo e-mail.</p>` : `<h1 class="todo">Entrar ou criar cadastro</h1><p class="todo">Você recebe um código no e-mail. Não precisa de senha.</p>`}<label class="todo">Seu e-mail<input id="e-email" type="email" autocomplete="email" maxlength="120" required></label><div class="todo"><button>Receber código</button></div></form>`, () => tela.querySelector('input').focus()];
+    cabecalho('Entrar', 'Entre com seu e-mail e senha.');
+    const foco = () => (tela.querySelector('input:placeholder-shown, input:not([value])') || tela.querySelector('input'))?.focus();
+    if (emailCodigo) return [`<form id="f-codigo" class="form estreito"><h1 class="todo">Digite o código</h1><p class="todo">Enviamos um código para o e-mail abaixo. Se não achar, olhe a caixa de spam.</p>
+      <label class="todo">Seu e-mail<input type="email" value="${esc(emailCodigo)}" readonly></label>
+      <label class="todo">Código<input id="e-codigo" class="codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,10}" maxlength="10" required></label><div class="todo acoes"><button>Continuar</button><button type="button" class="claro" data-acao="outro-email">Trocar e-mail ou pedir outro código</button></div></form>`, () => $('#e-codigo').focus()];
+    const campo = `<label class="todo">Seu e-mail<input id="e-email" type="email" autocomplete="username" maxlength="120" required value="${esc(emailLogin)}"></label>`;
+    if (entrada) return [`<form id="f-email" class="form estreito"><h1 class="todo">${entrada === 'criar' ? 'Criar cadastro' : 'Criar uma senha nova'}</h1><p class="todo">${entrada === 'criar' ? 'É grátis e rápido. Enviamos um código para confirmar seu e-mail, só neste primeiro acesso. Depois você cria sua senha.' : 'Enviamos um código para o seu e-mail. Com ele, você cria outra senha.'}</p>${campo}
+      <div class="todo acoes"><button>Receber código</button><button type="button" class="claro" data-acao="modo-entrada" data-id="">Já tenho senha</button></div></form>`, foco];
+    return [`<form id="f-login" class="form estreito"><h1 class="todo">${motivo() ? 'Entre ou crie seu cadastro ' + motivo() : 'Entrar'}</h1>${campo}
+      <label class="todo">Senha<input id="e-senha" type="password" autocomplete="current-password" maxlength="72" required></label><label class="marcar todo"><input type="checkbox" data-mostrar="e-senha">Mostrar senha</label><p class="erro todo" id="e-erro" role="alert" hidden>E-mail ou senha errados. Esqueceu a senha? Toque em "Esqueci a senha" e enviamos um código para o seu e-mail.</p>
+      <div class="todo acoes"><button>Entrar</button><button type="button" class="claro" data-acao="modo-entrada" data-id="esqueci">Esqueci a senha</button></div>
+      <div class="todo primeiro"><p><b>Primeiro acesso?</b> O cadastro é grátis e rápido.</p><button type="button" class="claro" data-acao="modo-entrada" data-id="criar">Criar cadastro</button></div></form>`, foco];
+  },
+  async senha() {
+    cabecalho('Sua senha', 'Crie sua senha.');
+    return [`<form id="f-senha" class="form estreito"><h1 class="todo">${temSenha() ? 'Criar uma senha nova' : 'Crie sua senha'}</h1><p class="todo">Nas próximas vezes, você entra com o e-mail e esta senha, sem código.</p>
+      <label class="todo">Seu e-mail<input type="email" autocomplete="username" value="${esc(user.email)}" readonly></label>
+      <label class="todo">Senha<small>Pelo menos 8 letras ou números. Não use a mesma senha do seu e-mail.</small><input id="n-senha" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+      <label class="todo">Repita a senha<input id="n-senha2" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label><label class="marcar todo"><input type="checkbox" data-mostrar="n-senha,n-senha2">Mostrar senha</label>
+      <div class="todo acoes"><button>Salvar senha</button>${temSenha() ? '<a class="botao claro" href="./?p=perfil">Cancelar</a>' : '<button type="button" class="claro" data-acao="sair">Sair da conta</button>'}</div></form>`, () => $('#n-senha').focus()];
   },
   async perfil() {
     cabecalho('Meu perfil', 'Seu cadastro.');
@@ -173,7 +192,7 @@ const telas = {
         <label data-ver="trabalhar-pj">Fale sobre a empresa (se quiser)<small>Serviços que faz e trabalhos que já entregou.</small><textarea id="p-emp-sobre" rows="4" maxlength="600" placeholder="Ex.: Fazemos pintura e pequenas reformas há cinco anos.">${esc(p.empresa_sobre)}</textarea></label>
         <label data-ver="trabalhar-pj">Currículo da empresa em PDF, até 2 MB (se quiser)<small>${p.empresa_curriculo ? 'Você já tem um guardado. Escolha outro para trocar.' : 'Só quem receber sua candidatura como empresa consegue abrir.'}</small><input id="p-emp-pdf" type="file" accept="application/pdf"></label></fieldset>
       ${perfil ? '' : '<label class="marcar todo"><input id="p-aceito" type="checkbox" required><span>Tenho 18 anos ou mais e aceito as <a href="./?p=regras" target="_blank">regras de uso</a> e a <a href="./?p=privacidade" target="_blank">política de privacidade</a>.</span></label>'}
-      <div class="todo acoes"><button>Salvar</button>${p.curriculo ? '<button type="button" class="claro" data-acao="apagar-curriculo">Apagar currículo</button>' : ''}${p.empresa_curriculo ? '<button type="button" class="claro" data-acao="apagar-curriculo" data-id="pj">Apagar currículo da empresa</button>' : ''}${p.foto ? '<button type="button" class="claro" data-acao="apagar-foto">Apagar foto</button>' : ''}<button type="button" class="claro" data-acao="sair">Sair da conta</button>${perfil ? '<button type="button" class="claro perigo" data-acao="excluir-conta">Excluir minha conta</button>' : ''}</div></form>`, () => { ajustarPerfil(); mostrarEstadoAvisos(); mostrarFotos(); }];
+      <div class="todo acoes"><button>Salvar</button>${p.curriculo ? '<button type="button" class="claro" data-acao="apagar-curriculo">Apagar currículo</button>' : ''}${p.empresa_curriculo ? '<button type="button" class="claro" data-acao="apagar-curriculo" data-id="pj">Apagar currículo da empresa</button>' : ''}${p.foto ? '<button type="button" class="claro" data-acao="apagar-foto">Apagar foto</button>' : ''}<button type="button" class="claro" data-acao="sair">Sair da conta</button>${perfil ? '<button type="button" class="claro" data-acao="trocar-senha">Trocar senha</button>' : ''}${perfil ? '<button type="button" class="claro perigo" data-acao="excluir-conta">Excluir minha conta</button>' : ''}</div></form>`, () => { ajustarPerfil(); mostrarEstadoAvisos(); mostrarFotos(); }];
   },
   async anunciar(id) {
     cabecalho('Anunciar um serviço', 'Anuncie uma diária ou vaga em Costa Marques.');
@@ -228,7 +247,7 @@ const telas = {
   async privacidade() {
     cabecalho('Privacidade', 'Como o QuemPode usa seus dados.', '?p=privacidade');
     return [`<article class="leitura estreito"><h1>Privacidade</h1>${dono()}
-      <h2>O que guardamos</h2><ul><li>E-mail, nome, WhatsApp e, se for o caso, nome da empresa.</li><li>Foto, descrição e currículo, se você quiser informar.</li><li>Seus anúncios, candidaturas e denúncias.</li></ul>
+      <h2>O que guardamos</h2><ul><li>E-mail, senha (guardada em código, ninguém consegue ler), nome, WhatsApp e, se for o caso, nome da empresa.</li><li>Foto, descrição e currículo, se você quiser informar.</li><li>Seus anúncios, candidaturas e denúncias.</li></ul>
       <h2>Para que usamos</h2><p>Para você entrar no site, publicar anúncios e se candidatar, e para evitar golpes. Não vendemos seus dados.</p>
       <h2>Quem vê</h2><ul><li>O anúncio aprovado é público, inclusive no Google. O WhatsApp e o e-mail de quem anuncia não aparecem nele. A quantidade de candidatos aparece, mas não quem são.</li><li>Seu nome, foto, WhatsApp, e-mail, descrição e currículo só aparecem para quem anunciou a vaga em que você se candidatou.</li><li>O responsável pelo site vê os anúncios, as denúncias e o contato de quem anunciou.</li><li>Usamos empresas de tecnologia para hospedar o site, guardar os dados e enviar os códigos por e-mail. Elas podem usar servidores fora do Brasil.</li></ul>
       <h2>Por quanto tempo</h2><p>Enquanto sua conta existir. Anúncios fora do ar são apagados depois de cerca de 6 meses, junto com as candidaturas.</p>
@@ -266,14 +285,17 @@ function dica() {
 
 const MOTIVOS = { candidatar: 'para se candidatar', anunciar: 'para anunciar', meus: 'para ver seus anúncios e candidaturas', denunciar: 'para denunciar' };
 const motivo = () => MOTIVOS[sessionStorage.getItem('motivo')] || '';
-function pedirEntrada(m) { sessionStorage.setItem('volta', location.search); sessionStorage.setItem('motivo', m); return ir(user ? './?p=perfil' : './?p=entrar', true); }
+const temSenha = () => !!user?.user_metadata?.tem_senha;
+function pedirEntrada(m) { sessionStorage.setItem('volta', location.search); sessionStorage.setItem('motivo', m); return ir(!user ? './?p=entrar' : temSenha() ? './?p=perfil' : './?p=senha', true); }
 async function abrir() {
   const n = ++vez, q = new URLSearchParams(location.search), id = q.get('vaga') || q.get('id');
   let p = q.get('vaga') ? 'vaga' : q.get('p') || 'inicio';
   if (!Object.hasOwn(telas, p)) p = 'inicio';
-  const fechada = ['perfil', 'anunciar', 'meus', 'admin'].includes(p);
-  if (!['entrar', 'perfil'].includes(p)) sessionStorage.removeItem('motivo');
-  if (fechada && p !== 'perfil' && !(user && perfil)) return pedirEntrada(p);
+  const fechada = ['perfil', 'anunciar', 'meus', 'admin', 'senha'].includes(p);
+  if (!['entrar', 'perfil', 'senha'].includes(p)) sessionStorage.removeItem('motivo');
+  // entrou com o código, mas ainda não criou a senha
+  if (fechada && user && !temSenha() && p !== 'senha') { if (p !== 'perfil') sessionStorage.setItem('volta', location.search); return ir('./?p=senha', true); }
+  if (fechada && !['perfil', 'senha'].includes(p) && !(user && perfil)) return pedirEntrada(p);
   if (fechada && !user) { sessionStorage.setItem('volta', location.search); return ir('./?p=entrar', true); }
   menu(p === 'inicio' ? '' : p);
   let r; try { r = await telas[p](id); } catch (e) { console.warn(e); r = [`<div class="vazio"><p>${esc(traduzir(e))}</p><button data-acao="recarregar">Tentar de novo</button></div>`]; }
@@ -303,10 +325,25 @@ async function prepararFoto(arquivo) {
 // ===== formulários =====
 const envios = {
   'f-busca': async () => { filtrar(); $('#lista').scrollIntoView({ behavior: 'smooth', block: 'start' }); },
-  async 'f-email'() { const email = $('#e-email').value.trim().toLowerCase(); certo(await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } })); emailCodigo = email; await abrir(); },
+  async 'f-login'() {
+    emailLogin = $('#e-email').value.trim().toLowerCase();
+    $('#e-erro').hidden = true;
+    const r = await sb.auth.signInWithPassword({ email: emailLogin, password: $('#e-senha').value });
+    if (/invalid login credentials/i.test(r.error?.message)) { $('#e-erro').hidden = false; $('#e-senha').value = ''; $('#e-senha').focus(); return; }
+    user = certo(r).user;
+    await carregarPerfil(); await (perfil ? voltar('') : ir('./?p=perfil', true));
+  },
+  async 'f-senha'() {
+    const s = $('#n-senha').value, trocou = temSenha();
+    if (s !== $('#n-senha2').value) return dizer('As duas senhas estão diferentes. Digite de novo.');
+    user = certo(await sb.auth.updateUser({ password: s, data: { tem_senha: true } })).user;
+    await (perfil ? voltar(trocou ? '?p=perfil' : '') : ir('./?p=perfil', true)); dizer('Senha salva.');
+  },
+  async 'f-email'() { const email = emailLogin = $('#e-email').value.trim().toLowerCase(); certo(await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: entrada === 'criar' } })); emailCodigo = email; await abrir(); },
   async 'f-codigo'() {
     user = certo(await sb.auth.verifyOtp({ email: emailCodigo, token: $('#e-codigo').value.replace(/\D/g, ''), type: 'email' })).session.user;
-    emailCodigo = ''; await carregarPerfil(); await (perfil ? voltar('') : ir('./?p=perfil', true));
+    const nova = entrada === 'esqueci' || !temSenha(); emailCodigo = entrada = ''; await carregarPerfil();
+    await (nova ? ir('./?p=senha', true) : perfil ? voltar('') : ir('./?p=perfil', true));
   },
   async 'f-perfil'(f) {
     const novo = !perfil, papel = f.papel.value, pdf = papel === 'trabalhar' && $('#p-pdf').files[0], pdfPj = papel === 'trabalhar' && $('#p-pj').checked && $('#p-emp-pdf').files[0];
@@ -338,6 +375,8 @@ document.addEventListener('submit', async e => {
 // ===== botões =====
 const acoes = {
   recarregar: () => abrir(),
+  'modo-entrada': m => { emailLogin = $('#e-email').value.trim(); entrada = m; return abrir(); },
+  'trocar-senha': () => ir('./?p=senha'),
   'outro-email': () => { emailCodigo = ''; return abrir(); },
   async 'ativar-avisos'() { if (await ativarAvisos()) { await mostrarEstadoAvisos(); dizer('Pronto! Você vai receber aviso de trabalho novo neste celular.'); } },
   async sair() { await desativarAvisos(); await sb.auth.signOut(); user = perfil = null; minhas = new Set(); sessionStorage.removeItem('volta'); await ir('./'); dizer('Você saiu da conta.'); },
@@ -383,7 +422,7 @@ document.addEventListener('change', async e => { // mostra a foto escolhida ante
   if (!b) { e.target.value = ''; return dizer('Não consegui abrir essa foto. Escolha outra imagem.'); }
   i.onload = () => { i.hidden = false; }; i.src = URL.createObjectURL(b);
 });
-document.addEventListener('input', e => { if (['papel', 'contrata'].includes(e.target.name) || e.target.id === 'p-pj') ajustarPerfil(); if (e.target.classList.contains('p-empresa')) document.querySelectorAll('.p-empresa').forEach(x => { if (x !== e.target) x.value = e.target.value; }); if (['busca', 'f-tipo', 'f-forma'].includes(e.target.id)) filtrar(); if (e.target.name === 'forma') ajustarForma(); if (e.target.name === 'plano' || e.target.id === 'v-inicio') dica(); });
+document.addEventListener('input', e => { if (e.target.dataset.mostrar) e.target.dataset.mostrar.split(',').forEach(i => { $('#' + i).type = e.target.checked ? 'text' : 'password'; }); if (['papel', 'contrata'].includes(e.target.name) || e.target.id === 'p-pj') ajustarPerfil(); if (e.target.classList.contains('p-empresa')) document.querySelectorAll('.p-empresa').forEach(x => { if (x !== e.target) x.value = e.target.value; }); if (['busca', 'f-tipo', 'f-forma'].includes(e.target.id)) filtrar(); if (e.target.name === 'forma') ajustarForma(); if (e.target.name === 'plano' || e.target.id === 'v-inicio') dica(); });
 addEventListener('popstate', abrir);
 
 // ===== começo =====

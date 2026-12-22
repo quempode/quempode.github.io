@@ -78,3 +78,4 @@ footer{background:var(--brand);color:#fff;padding:24px max(4vw,16px)}footer p+p{
 .tipos-aviso{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:0 12px}#instalar .acoes{flex-direction:column;align-items:stretch}
 .foto{width:88px;height:88px;border-radius:50%;object-fit:cover;border:2px solid var(--line)}
 .foto-campo{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.foto-campo label{flex:1;min-width:220px}
+.primeiro{border-top:1px solid var(--line);padding-top:16px;display:grid;gap:10px;justify-items:start}input[readonly]{opacity:.75}
