@@ -76,3 +76,5 @@ footer{background:var(--brand);color:#fff;padding:24px max(4vw,16px)}footer p+p{
 
 #instalar form{display:grid;gap:12px;justify-items:center;text-align:center}#instalar img{border-radius:20px}#instalar .acoes{justify-content:center}
 .tipos-aviso{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:0 12px}#instalar .acoes{flex-direction:column;align-items:stretch}
+.foto{width:88px;height:88px;border-radius:50%;object-fit:cover;border:2px solid var(--line)}
+.foto-campo{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.foto-campo label{flex:1;min-width:220px}
