@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuemPode: empregos e diárias em Costa Marques, RO</title>
+<meta name="description" content="QuemPode: empregos e diárias em Costa Marques, Rondônia: limpeza, babá, construção, comércio e roça. Candidate-se de graça.">
+<meta name="theme-color" content="#0b1f5e">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icones/icone-192.png?v=2">
+<link rel="apple-touch-icon" href="icones/icone-192.png?v=2">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:ital,wght@0,400;0,500;0,600;0,800;1,900&display=swap">
+<link rel="stylesheet" href="style.css?v=5">
+</head>
+<body>
+<a class="pular" href="#tela">Ir para o conteúdo</a>
+<header><a class="marca" href="./" aria-label="QuemPode, página inicial"><img src="icones/marca.svg?v=2" alt="" width="44" height="39"><span>Quem<b>Pode</b></span></a><nav id="menu" aria-label="Principal"></nav></header>
+<main id="tela" tabindex="-1"><p class="aviso">Carregando…</p></main>
+<footer><p>Nunca pague para conseguir uma vaga. Combine valor, horário, transporte e alimentação antes de ir.</p><p><a href="./?p=regras">Regras de uso</a> <a href="./?p=privacidade">Privacidade</a></p></footer>
+<dialog id="dlg" aria-labelledby="dlg-t"><form id="dlg-f" method="dialog"><h2 id="dlg-t"></h2><p id="dlg-p"></p><label id="dlg-l"><span></span><textarea id="dlg-c" rows="3" maxlength="300"></textarea></label><div class="acoes"><button id="dlg-ok" value="ok"></button><button value="" class="claro" formnovalidate>Voltar</button></div></form></dialog>
+<dialog id="instalar" aria-labelledby="inst-t"><form method="dialog"><img src="icones/icone-192.png?v=2" alt="" width="84" height="84"><h2 id="inst-t">Baixe o app QuemPode</h2><p id="inst-texto">Para uma experiência melhor: o QuemPode fica na tela do seu celular, abre mais rápido e avisa você quando sair trabalho novo.</p><p id="inst-como" class="fraco"></p><div class="acoes"><button type="button" id="inst-ok">Baixar o app</button><button type="button" id="inst-avisos">Ativar avisos de trabalho</button><button value="" class="claro">Agora não</button></div></form></dialog>
+<div id="msg" role="status" hidden></div>
+<script src="config.js?v=3"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
+<script type="module" src="app.js?v=7"></script>
+</body>
+</html>
