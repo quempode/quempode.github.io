@@ -1,5 +1,5 @@
 // Deixa instalar como aplicativo. Ao publicar mudança: aumente a VERSAO aqui e o ?v= no index.html.
-const VERSAO = 'quempode-v15';
+const VERSAO = 'quempode-v16';
 const ARQUIVOS = ['./', 'style.css', 'config.js', 'app.js', 'rua.svg', 'manifest.json', 'icones/icone-192.png', 'icones/icone-512.png', 'icones/marca.svg'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSAO).map(k => caches.delete(k)))).then(() => self.clients.claim())));
@@ -9,12 +9,16 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
   e.respondWith(fetch(e.request, { cache: 'no-cache' }).catch(async () => (await caches.match(e.request, { ignoreSearch: true })) || (e.request.mode === 'navigate' && await caches.match('./')) || Response.error()));
 });
-// Aviso de trabalho novo, enviado pela função avisar-vaga do Supabase.
+// Aviso de trabalho ou mensagem nova, enviado pela função avisar-vaga do Supabase.
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { corpo: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.titulo || 'QuemPode', {
-    body: d.corpo || 'Tem trabalho novo no QuemPode.', tag: d.tag, icon: 'icones/icone-192.png', badge: 'icones/icone-192.png', data: { url: d.url || './' },
+  const url = new URL(d.url || './', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(abas => {
+    if (abas.some(a => a.url === url && a.visibilityState === 'visible' && a.focused)) return; // já está com essa conversa aberta
+    return self.registration.showNotification(d.titulo || 'QuemPode', {
+      body: d.corpo || 'Tem novidade no QuemPode.', tag: d.tag, renotify: !!d.tag, icon: 'icones/icone-192.png', badge: 'icones/icone-192.png', data: { url },
+    });
   }));
 });
 // Toque no aviso: abre o anúncio no app (ou no site).

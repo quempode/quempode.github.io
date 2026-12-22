@@ -66,14 +66,14 @@ async function mostrarEstadoAvisos() {
     : ehIphone() && !instalado() ? 'No iPhone, os avisos funcionam depois de instalar o app na tela de início.' : 'Este navegador não recebe avisos.';
 }
 function oferecerApp() {
-  const trabalha = perfil && perfil.papel !== 'contratar' && perfil.avisos?.length && podeAvisar();
+  const trabalha = perfil && podeAvisar();
   if (instalado() && !trabalha) return;
   const d = $('#instalar'), ios = ehIphone();
-  $('#inst-t').textContent = instalado() ? 'Ative os avisos de trabalho' : 'Baixe o app QuemPode';
+  $('#inst-t').textContent = instalado() ? 'Ative os avisos' : 'Baixe o app QuemPode';
   $('#inst-texto').hidden = instalado();
   $('#inst-avisos').hidden = !trabalha;
   $('#inst-ok').hidden = !pedidoInstalar || instalado();
-  $('#inst-como').textContent = instalado() ? 'Você recebe no celular quando sair um anúncio novo dos tipos que escolheu.' : pedidoInstalar ? 'É grátis e ocupa pouco espaço.' : ios
+  $('#inst-como').textContent = instalado() ? 'Você fica sabendo na hora quando chegar mensagem ou trabalho novo.' : pedidoInstalar ? 'É grátis e ocupa pouco espaço.' : ios
     ? 'No Safari, toque no botão Compartilhar (o quadrado com a seta) e depois em "Adicionar à Tela de Início".'
     : 'No menu do navegador (os três pontinhos ⋮), toque em "Instalar aplicativo" ou "Adicionar à tela inicial".';
   d.querySelector('.claro').textContent = pedidoInstalar || trabalha ? 'Agora não' : 'Entendi';
@@ -97,10 +97,35 @@ const ICONES = {
   vagas: '<circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/>', anunciar: '<path d="M12 5v14M5 12h14"/>',
   meus: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', perfil: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>',
   admin: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>' };
+// ===== conversa =====
+let relogioConversa, novas = 0;
+const lerConversa = () => { const q = new URLSearchParams(location.search); return { qual: q.get('id'), com: q.get('com') || user.id }; };
+const linkConversa = (vaga, com) => `./?p=conversa&id=${esc(vaga)}&com=${esc(com)}`;
+const etiqueta = n => n ? ` <span class="novas">${n > 99 ? '99+' : n}</span>` : '';
+const botaoConversa = (vaga, com, n, claro) => `<a class="botao${claro ? ' claro' : ''}" href="${linkConversa(vaga, com)}">${n ? 'Mensagem nova' : 'Conversar'}${etiqueta(n)}</a>`;
+async function atualizarNovas() { // número de mensagens novas em cima de "Meus"
+  if (!perfil) return; try { novas = await rpc('mensagens_novas'); } catch { return; }
+  const m = $('#menu a[href="./?p=meus"]'); if (!m) return; m.querySelector('.novas')?.remove(); if (novas) m.insertAdjacentHTML('beforeend', etiqueta(novas));
+}
+const horaMsg = q => { const d = new Date(q), h = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === new Date().toDateString() ? h : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + h; };
+const balao = m => `<li class="balao${m.minha ? ' minha' : ''}" data-m="${esc(m.id ?? 0)}"><p class="texto">${esc(m.texto)}</p><small>${m.minha ? 'Você, ' : ''}${horaMsg(m.quando)}</small></li>`;
+async function buscarMensagens() {
+  const l = $('#mensagens'); if (!l) return clearInterval(relogioConversa);
+  const c = await rpc('conversa', { ...lerConversa(), depois: Number(l.lastElementChild?.dataset.m || 0) });
+  if (!l.isConnected) return;
+  const novo = c.mensagens.filter(m => !l.querySelector(`[data-m="${m.id}"]`)); if (!novo.length) return;
+  const noFim = l.scrollHeight - l.scrollTop - l.clientHeight < 80;
+  $('#conversa-vazia')?.remove(); l.insertAdjacentHTML('beforeend', novo.map(balao).join('')); if (noFim || novo.some(m => m.minha)) l.scrollTop = l.scrollHeight;
+}
+// convite para ligar os avisos neste celular (some quando já estão ligados)
+const CONVITE = '<div class="convite" id="convite" hidden><p>Quer saber na hora quando chegar mensagem?</p><button type="button" data-acao="ativar-avisos">Ativar avisos</button></div>';
+async function mostrarConvite() { const c = $('#convite'); if (c) c.hidden = !podeAvisar() || !!(await avisoDoAparelho()); }
+setInterval(() => { if (document.visibilityState === 'visible') atualizarNovas(); }, 60000);
+
 function menu(p) {
   const itens = [['', 'Início', 'inicio'], ['anunciar', 'Anunciar', 'anunciar'], ['meus', 'Meus', 'meus'], user ? ['perfil', 'Perfil', 'perfil'] : ['entrar', 'Entrar', 'perfil']];
   if (perfil?.admin) itens.push(['admin', 'Conferir', 'admin']);
-  $('#menu').innerHTML = itens.map(([k, n, i]) => `<a href="./${k && '?p=' + k}" ${k === p ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONES[i]}</svg>${n}</a>`).join('');
+  $('#menu').innerHTML = itens.map(([k, n, i]) => `<a href="./${k && '?p=' + k}" ${k === p ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONES[i]}</svg>${n}${k === 'meus' ? etiqueta(novas) : ''}</a>`).join('');
 }
 function cabecalho(titulo, descricao, caminho = '', dados) {
   document.title = titulo; $('meta[name=description]').content = descricao;
@@ -219,7 +244,8 @@ const telas = {
     const p = perfil;
     return [`<form id="f-perfil" class="form estreito"><h1 class="todo">Meu perfil</h1>
       <fieldset class="todo"><legend>O que você procura?</legend>${Object.entries(PAPEIS).map(([k, [, n]]) => `<label class="marcar"><input type="radio" name="papel" value="${k}" ${p.papel === k ? 'checked' : ''}>${n}</label>`).join('')}</fieldset>
-      <fieldset class="todo" id="p-avisos" data-ver="trabalhar"><legend>Avisos de trabalho novo</legend><p class="fraco">Marque os tipos de trabalho que você quer receber no celular quando sair um anúncio novo.</p><div class="tipos-aviso">${TIPOS.map(t => `<label class="marcar"><input type="checkbox" name="avisos" value="${t}" ${(p.avisos || []).includes(t) ? 'checked' : ''}>${t}</label>`).join('')}</div><p class="fraco" id="p-avisos-estado"></p><div class="acoes"><button type="button" class="claro" data-acao="ativar-avisos" hidden>Ativar avisos neste celular</button></div></fieldset>
+      <fieldset class="todo" id="p-avisos" data-ver="trabalhar"><legend>Avisos de trabalho novo</legend><p class="fraco">Marque os tipos de trabalho que você quer receber no celular quando sair um anúncio novo.</p><div class="tipos-aviso">${TIPOS.map(t => `<label class="marcar"><input type="checkbox" name="avisos" value="${t}" ${(p.avisos || []).includes(t) ? 'checked' : ''}>${t}</label>`).join('')}</div></fieldset>
+      <fieldset class="todo"><legend>Avisos neste celular</legend><p class="fraco" id="p-avisos-estado"></p><div class="acoes"><button type="button" class="claro" data-acao="ativar-avisos" hidden>Ativar avisos neste celular</button></div></fieldset>
       <label>Seu nome<input id="p-nome" required minlength="2" maxlength="60" autocomplete="name" value="${esc(p.nome)}"></label>
       <label>WhatsApp com DDD<input id="p-zap" type="tel" required maxlength="20" autocomplete="tel" placeholder="(69) 99999-0000" value="${p.whatsapp ? esc(fone(p.whatsapp)) : ''}"></label>
       <div class="todo foto-campo" data-ver="trabalhar"><img id="p-foto-ver" class="foto" alt="Sua foto" ${p.foto ? `data-foto="${esc(user.id)}"` : ''} hidden><label>Sua foto (se quiser)<small>Tire na hora ou escolha do celular. Só quem receber sua candidatura vê.</small><input id="p-foto" type="file" accept="image/*"></label></div>
@@ -265,10 +291,21 @@ const telas = {
     cabecalho('Meus anúncios e candidaturas', 'Seus anúncios e candidaturas.');
     const [an, ca] = await Promise.all([rpc('minhas_vagas'), rpc('minhas_candidaturas')]);
     const estado = v => v.estado === 'analise' ? '<p class="fraco">Em conferência. Logo aparece no site.</p>' : v.estado === 'recusada' ? `<p class="erro">Não aprovado${v.motivo ? ': ' + esc(v.motivo) : ''}. Edite para enviar de novo.</p>` : v.no_ar ? `<p class="bom">No ar${v.forma === 'diaria' ? '' : ' até ' + new Date(v.ate).toLocaleDateString('pt-BR')}</p>` : v.estado === 'encerrada' ? '<p class="fraco">Encerrado</p>' : '<p class="fraco">Fora do ar: a data ou o prazo acabou. Edite para anunciar de novo.</p>';
-    const pessoa = (c, v) => `<div class="pessoa">${c.foto ? `<img class="foto" alt="Foto de ${esc(c.nome)}" data-foto="${esc(c.id)}" hidden>` : ''}<p>${c.empresa ? `<b>${esc(c.empresa)}</b> (empresa)<br>Responsável: ${esc(c.nome)}` : `<b>${esc(c.nome)}</b> (pessoa física)`}<br>${esc(fone(c.whatsapp))}${c.email ? `<br>${esc(c.email)}` : ''}</p>${c.mensagem ? `<p class="texto">${esc(c.mensagem)}</p>` : ''}${c.sobre ? `<p class="fraco texto">${esc(c.sobre)}</p>` : ''}<div class="acoes"><a class="botao" target="_blank" rel="noopener" href="${esc(zap(c.whatsapp, `Olá, ${c.nome}! Vi sua candidatura para "${v.titulo}" no QuemPode.`))}">Chamar no WhatsApp</a>${c.curriculo ? `<button class="claro" data-acao="ver-curriculo" data-id="${esc(c.id)}" data-como="${esc(c.como)}">Ver currículo</button>` : ''}</div></div>`;
+    const pessoa = (c, v) => `<div class="pessoa">${c.foto ? `<img class="foto" alt="Foto de ${esc(c.nome)}" data-foto="${esc(c.id)}" hidden>` : ''}<p>${c.empresa ? `<b>${esc(c.empresa)}</b> (empresa)<br>Responsável: ${esc(c.nome)}` : `<b>${esc(c.nome)}</b> (pessoa física)`}<br>${esc(fone(c.whatsapp))}${c.email ? `<br>${esc(c.email)}` : ''}</p>${c.mensagem ? `<p class="texto">${esc(c.mensagem)}</p>` : ''}${c.sobre ? `<p class="fraco texto">${esc(c.sobre)}</p>` : ''}<div class="acoes">${botaoConversa(v.id, c.id, c.novas)}<a class="botao claro" target="_blank" rel="noopener" href="${esc(zap(c.whatsapp, `Olá, ${c.nome}! Vi sua candidatura para "${v.titulo}" no QuemPode.`))}">WhatsApp</a>${c.curriculo ? `<button class="claro" data-acao="ver-curriculo" data-id="${esc(c.id)}" data-como="${esc(c.como)}">Ver currículo</button>` : ''}</div></div>`;
     const A = `<section class="secao"><h2>Meus anúncios</h2>${an.length ? `<div class="grade">${an.map(v => `<article class="cartao"><h3>${esc(v.titulo)}</h3>${estado(v)}<p>${esc(v.lugar)}. ${quando(v)}.</p><p><b>${plural(v.candidatos.length, 'candidato', 'candidatos')}</b></p>${v.candidatos.map(c => pessoa(c, v)).join('')}${v.estado === 'encerrada' ? '' : `<div class="acoes">${v.no_ar ? compartilhar(v) : ''}<a class="botao claro" href="./?p=anunciar&id=${esc(v.id)}">Editar</a><button class="claro" data-acao="encerrar" data-id="${esc(v.id)}">Encerrar</button></div>`}</article>`).join('')}</div>` : vazio('Você ainda não anunciou nenhum serviço.', './?p=anunciar', 'Anunciar um serviço')}</section>`;
-    const K = `<section class="secao"><h2>Minhas candidaturas</h2>${ca.length ? `<div class="grade">${ca.map(v => `<article class="cartao">${resumo(v)}<p class="${v.no_ar ? 'bom' : 'fraco'}">${v.no_ar ? 'Candidatura enviada' + (v.como === 'pj' ? ' como empresa' : '') : 'Vaga fora do ar'}</p><div class="acoes"><button class="claro" data-acao="desistir" data-id="${esc(v.id)}">Retirar candidatura</button></div></article>`).join('')}</div>` : vazio('Você ainda não se candidatou a nenhuma vaga.', './', 'Ver vagas abertas')}</section>`;
-    return [`<h1>Meus anúncios e candidaturas</h1>${perfil.papel === 'contratar' ? A + K : K + A}`, mostrarFotos];
+    const K = `<section class="secao"><h2>Minhas candidaturas</h2>${ca.length ? `<div class="grade">${ca.map(v => `<article class="cartao">${resumo(v)}<p class="${v.no_ar ? 'bom' : 'fraco'}">${v.no_ar ? 'Candidatura enviada' + (v.como === 'pj' ? ' como empresa' : '') : 'Vaga fora do ar'}</p><div class="acoes">${botaoConversa(v.id, user.id, v.novas)}<button class="claro" data-acao="desistir" data-id="${esc(v.id)}">Retirar candidatura</button></div></article>`).join('')}</div>` : vazio('Você ainda não se candidatou a nenhuma vaga.', './', 'Ver vagas abertas')}</section>`;
+    return [`<h1>Meus anúncios e candidaturas</h1>${an.some(v => v.candidatos.length) || ca.length ? CONVITE : ''}${perfil.papel === 'contratar' ? A + K : K + A}`, () => { mostrarFotos(); mostrarConvite(); }];
+  },
+  async conversa() {
+    const c = await rpc('conversa', lerConversa()), l = [...(c.inicial ? [{ ...c.inicial, id: 0 }] : []), ...c.mensagens];
+    cabecalho('Conversa', 'Conversa sobre o anúncio.');
+    return [`<section class="conversa"><div class="conversa-topo"><a class="botao claro" href="./?p=meus">Voltar</a><div><h1>${esc(c.nome)}</h1><p class="fraco">${esc(c.titulo)}</p></div><button type="button" class="claro" data-acao="denunciar-conversa">Denunciar</button></div>${CONVITE}
+      <ol id="mensagens" role="log" aria-label="Mensagens" tabindex="0">${l.length ? l.map(balao).join('') : ''}</ol>${l.length ? '' : '<p class="fraco" id="conversa-vazia">Nenhuma mensagem ainda. Diga oi e combine os detalhes.</p>'}
+      ${c.fechada ? '<p class="aviso">Esta pessoa não está mais no QuemPode.</p>' : `<form id="f-mensagem"><textarea id="m-texto" aria-label="Sua mensagem" rows="1" maxlength="1000" required placeholder="Escreva sua mensagem"></textarea><button>Enviar</button></form>`}
+      <p class="fraco">Só mensagens de texto. Nunca pague para conseguir uma vaga.</p></section>`, () => {
+      const m = $('#mensagens'); m.scrollTop = m.scrollHeight; mostrarConvite(); atualizarNovas();
+      relogioConversa = setInterval(() => { if (document.visibilityState === 'visible') buscarMensagens().catch(e => console.warn(e)); }, 5000);
+    }];
   },
   async admin() {
     cabecalho('Conferir anúncios', 'Painel do responsável.');
@@ -278,24 +315,25 @@ const telas = {
     return [`<h1>Conferir anúncios</h1><p class="numeros"><span><b>${d.numeros.pessoas}</b> pessoas</span><span><b>${d.numeros.no_ar}</b> anúncios no ar</span><span><b>${d.numeros.candidaturas}</b> candidaturas</span></p>
       <section class="secao"><h2>Esperando conferência</h2>${d.analise.length ? `<div class="grade">${d.analise.map(v => cartao(v, '', `<button data-acao="aprovar" data-id="${esc(v.id)}">Aprovar</button><button class="claro" data-acao="recusar" data-id="${esc(v.id)}">Recusar</button>`)).join('')}</div>` : vazio('Nenhum anúncio esperando.')}</section>
       <section class="secao"><h2>Denúncias</h2>${d.denuncias.length ? `<div class="grade">${d.denuncias.map(v => cartao(v, `<p class="erro texto">Denúncia: ${esc(v.texto)}</p>`, `<button data-acao="recusar" data-id="${esc(v.id)}">Tirar do ar</button><button class="claro" data-acao="resolver" data-id="${esc(v.denuncia)}">Está tudo certo</button>`)).join('')}</div>` : vazio('Nenhuma denúncia aberta.')}</section>
+      ${d.conversas.length ? `<section class="secao"><h2>Conversas denunciadas</h2><div class="grade">${d.conversas.map(c => `<article class="cartao"><h3>${esc(c.titulo)}</h3><p class="erro texto">${esc(c.quem_nome)} denunciou ${esc(c.acusado_nome)}: ${esc(c.texto)}</p><details><summary>Ler a conversa (${plural(c.copia.length, 'mensagem', 'mensagens')})</summary>${c.copia.map(m => `<p class="texto"><b>${esc(m.nome)}</b>, ${horaMsg(m.quando)}<br>${esc(m.texto)}</p>`).join('')}</details><div class="acoes"><button data-acao="resolver-conversa" data-id="${esc(c.id)}">Está tudo certo</button><button class="claro perigo" data-acao="bloquear" data-id="${esc(c.acusado)}" data-nome="${esc(c.acusado_nome)}">Bloquear pessoa</button></div></article>`).join('')}</div></section>` : ''}
       ${d.bloqueados.length ? `<section class="secao"><h2>Pessoas bloqueadas</h2><div class="grade">${d.bloqueados.map(p => `<article class="cartao"><h3>${esc(p.nome)}</h3><div class="acoes"><button class="claro" data-acao="desbloquear" data-id="${esc(p.id)}">Desbloquear</button></div></article>`).join('')}</div></section>` : ''}`];
   },
   async regras() {
     cabecalho('Regras de uso', 'Regras de uso do QuemPode.', '?p=regras');
     return [`<article class="leitura estreito"><h1>Regras de uso</h1>${dono()}
       <p>O site aproxima quem precisa de um serviço de quem quer trabalhar. Não contratamos, não pagamos e não intermediamos o trabalho: o acordo é entre as duas pessoas.</p>
-      <h2>Para todos</h2><ul><li>É preciso ter 18 anos ou mais.</li><li>Use dados verdadeiros e trate as pessoas com respeito.</li><li>Não conferimos documentos nem antecedentes. Peça referências, principalmente para cuidar de crianças e idosos.</li></ul>
+      <h2>Para todos</h2><ul><li>É preciso ter 18 anos ou mais.</li><li>Use dados verdadeiros e trate as pessoas com respeito, inclusive nas mensagens.</li><li>Não conferimos documentos nem antecedentes. Peça referências, principalmente para cuidar de crianças e idosos.</li></ul>
       <h2>Para quem contrata</h2><ul><li>Anuncie apenas serviços reais e legais, com valor e condições verdadeiros.</li><li>É proibido cobrar qualquer valor do candidato.</li><li>É proibido escolher por cor, raça, sexo, idade, religião, estado civil, gravidez, deficiência ou orientação sexual, salvo quando a lei permitir.</li><li>Registro, segurança, pagamento e impostos são responsabilidade de quem contrata. Mesmo um serviço curto, inclusive na roça, pode exigir registro. Na dúvida, fale com um contador.</li><li>Use os dados dos candidatos só para aquela vaga.</li></ul>
       <h2>Para quem trabalha</h2><ul><li>Combine valor, horário, transporte e alimentação antes de ir.</li><li>Nunca pague para conseguir uma vaga. Avise alguém de confiança para onde você vai.</li></ul>
-      <h2>Anúncios</h2><ul><li>Todo anúncio passa por conferência e pode ser recusado ou retirado se quebrar as regras.</li><li>Quem quebrar as regras pode ser bloqueado.</li><li>Preços: ${[1, 2, 3].map(s => `${plural(s, 'semana', 'semanas')} por ${dinheiro(PRECOS[s][0])}, ou ${dinheiro(PRECOS[s][1])} no urgente`).join('; ')}.${GRATIS ? ' No lançamento, anunciar é grátis. Avisaremos antes de começar a cobrar.' : ''}</li><li>O tempo conta a partir da entrada no ar. Diárias saem da lista depois da data de início.</li></ul><p class="fraco">Atualizado em 21 de dezembro de 2026.</p></article>`];
+      <h2>Anúncios</h2><ul><li>Todo anúncio passa por conferência e pode ser recusado ou retirado se quebrar as regras.</li><li>Quem quebrar as regras pode ser bloqueado.</li><li>Preços: ${[1, 2, 3].map(s => `${plural(s, 'semana', 'semanas')} por ${dinheiro(PRECOS[s][0])}, ou ${dinheiro(PRECOS[s][1])} no urgente`).join('; ')}.${GRATIS ? ' No lançamento, anunciar é grátis. Avisaremos antes de começar a cobrar.' : ''}</li><li>O tempo conta a partir da entrada no ar. Diárias saem da lista depois da data de início.</li></ul><p class="fraco">Atualizado em 22 de dezembro de 2026.</p></article>`];
   },
   async privacidade() {
     cabecalho('Privacidade', 'Como o QuemPode usa seus dados.', '?p=privacidade');
     return [`<article class="leitura estreito"><h1>Privacidade</h1>${dono()}
-      <h2>O que guardamos</h2><ul><li>E-mail, senha (guardada em código, ninguém consegue ler), nome, WhatsApp e, se for o caso, nome da empresa.</li><li>Foto, descrição e currículo, se você quiser informar.</li><li>Seus anúncios, candidaturas e denúncias.</li></ul>
+      <h2>O que guardamos</h2><ul><li>E-mail, senha (guardada em código, ninguém consegue ler), nome, WhatsApp e, se for o caso, nome da empresa.</li><li>Foto, descrição e currículo, se você quiser informar.</li><li>Seus anúncios, candidaturas, mensagens e denúncias.</li></ul>
       <h2>Para que usamos</h2><p>Para você entrar no site, publicar anúncios e se candidatar, e para evitar golpes. Não vendemos seus dados.</p>
-      <h2>Quem vê</h2><ul><li>O anúncio aprovado é público, inclusive no Google. O WhatsApp e o e-mail de quem anuncia não aparecem nele. A quantidade de candidatos aparece, mas não quem são.</li><li>Seu nome, foto, WhatsApp, e-mail, descrição e currículo só aparecem para quem anunciou a vaga em que você se candidatou.</li><li>O responsável pelo site vê os anúncios, as denúncias e o contato de quem anunciou.</li><li>Usamos empresas de tecnologia para hospedar o site, guardar os dados e enviar os códigos por e-mail. Elas podem usar servidores fora do Brasil.</li></ul>
-      <h2>Por quanto tempo</h2><p>Enquanto sua conta existir. Anúncios fora do ar são apagados depois de cerca de 6 meses, junto com as candidaturas.</p>
+      <h2>Quem vê</h2><ul><li>O anúncio aprovado é público, inclusive no Google. O WhatsApp e o e-mail de quem anuncia não aparecem nele. A quantidade de candidatos aparece, mas não quem são.</li><li>Seu nome, foto, WhatsApp, e-mail, descrição e currículo só aparecem para quem anunciou a vaga em que você se candidatou.</li><li>As mensagens só aparecem para as duas pessoas da conversa. Se uma delas denunciar, o responsável recebe uma cópia para conferir.</li><li>O responsável pelo site vê os anúncios, as denúncias e o contato de quem anunciou.</li><li>Usamos empresas de tecnologia para hospedar o site, guardar os dados e enviar os códigos por e-mail. Elas podem usar servidores fora do Brasil.</li></ul>
+      <h2>Por quanto tempo</h2><p>Enquanto sua conta existir. Anúncios fora do ar são apagados depois de cerca de 6 meses, junto com as candidaturas e conversas. Retirar a candidatura também apaga a conversa. A cópia de uma conversa denunciada fica até o anúncio ser apagado.</p>
       <h2>Seus direitos</h2><p>No Perfil, você pode corrigir seus dados, apagar a foto e o currículo ou excluir a conta na hora. Também pode pedir acesso ou tirar dúvidas pelo contato acima.</p><p class="fraco">Atualizado em 22 de dezembro de 2026.</p></article>`];
   },
 };
@@ -333,16 +371,17 @@ const motivo = () => MOTIVOS[sessionStorage.getItem('motivo')] || '';
 const temSenha = () => !!user?.user_metadata?.tem_senha;
 function pedirEntrada(m) { sessionStorage.setItem('volta', location.search); sessionStorage.setItem('motivo', m); return ir(!user ? './?p=entrar' : temSenha() ? './?p=perfil' : './?p=senha', true); }
 async function abrir() {
+  clearInterval(relogioConversa);
   const n = ++vez, q = new URLSearchParams(location.search), id = q.get('vaga') || q.get('id');
   let p = q.get('vaga') ? 'vaga' : q.get('p') || 'inicio';
   if (!Object.hasOwn(telas, p)) p = 'inicio';
-  const fechada = ['perfil', 'anunciar', 'meus', 'admin', 'senha', 'pronto'].includes(p);
+  const fechada = ['perfil', 'anunciar', 'meus', 'admin', 'senha', 'pronto', 'conversa'].includes(p);
   if (!['entrar', 'perfil', 'senha', 'pronto'].includes(p)) sessionStorage.removeItem('motivo');
   // entrou com o código, mas ainda não criou a senha
   if (fechada && user && !temSenha() && p !== 'senha') { if (p !== 'perfil') sessionStorage.setItem('volta', location.search); return ir('./?p=senha', true); }
   if (fechada && !['perfil', 'senha'].includes(p) && !(user && perfil)) return pedirEntrada(p);
   if (fechada && !user) { sessionStorage.setItem('volta', location.search); return ir('./?p=entrar', true); }
-  menu(p === 'inicio' ? '' : p);
+  menu(p === 'inicio' ? '' : p === 'conversa' ? 'meus' : p); atualizarNovas();
   let r; try { r = await telas[p](id); } catch (e) { console.warn(e); r = [`<div class="vazio"><p>${esc(traduzir(e))}</p><button data-acao="recarregar">Tentar de novo</button></div>`]; }
   if (n !== vez || !r) return;
   tela.innerHTML = r[0]; scrollTo(0, 0); r[1]?.();
@@ -416,9 +455,15 @@ const envios = {
     await rpc('salvar_vaga', { p: { id: f.dataset.id, forma, titulo: v('titulo').value, tipo: v('tipo').value, quem: v('quem').value, lugar: v('lugar').value, inicio: d ? v('inicio').value : '', dias: d ? v('dias').value : '', valor: v('valor').value, pessoas: v('pessoas').value, almoco: v('almoco').checked, transporte: v('transporte').checked, detalhes: v('detalhes').value, semanas: parseInt(f.plano.value), urgente: f.plano.value.endsWith('u') } });
     await ir('./?p=meus'); dizer('Anúncio enviado. Ele aparece no site depois da conferência.');
   },
+  async 'f-mensagem'() {
+    const c = $('#m-texto'), texto = c.value.trim(); if (!texto) return;
+    const id = await rpc('enviar_mensagem', { ...lerConversa(), texto }); c.value = ''; c.style.height = '';
+    sb.functions?.invoke('avisar-vaga', { body: { mensagem: id } }).catch(() => { });
+    await buscarMensagens(); c.focus({ preventScroll: true });
+  },
   async 'f-candidatar'(f) {
     if (!user || !perfil) return pedirEntrada('candidatar');
-    await rpc('candidatar', { qual: f.dataset.id, mensagem: $('#c-msg').value, como: f.como?.value || 'pf' }); await abrir(); dizer('Candidatura enviada.');
+    await rpc('candidatar', { qual: f.dataset.id, mensagem: $('#c-msg').value, como: f.como?.value || 'pf' }); await abrir(); dizer('Candidatura enviada. Converse com quem anunciou em "Meus".');
   },
 };
 document.addEventListener('submit', async e => {
@@ -437,10 +482,10 @@ const acoes = {
   'modo-entrada': m => { emailLogin = $('#e-email').value.trim(); entrada = m; return abrir(); },
   'trocar-senha': () => ir('./?p=senha'),
   'outro-email': () => { emailCodigo = ''; return abrir(); },
-  async 'ativar-avisos'() { if (await ativarAvisos()) { await mostrarEstadoAvisos(); dizer('Pronto! Você vai receber aviso de trabalho novo neste celular.'); } },
+  async 'ativar-avisos'() { if (await ativarAvisos()) { await Promise.all([mostrarEstadoAvisos(), mostrarConvite()]); dizer('Pronto! Os avisos estão ativados neste celular.'); } },
   async sair() { await desativarAvisos(); await sb.auth.signOut(); user = perfil = null; minhas = new Set(); sessionStorage.removeItem('volta'); sessionStorage.removeItem('quiz'); await ir('./'); dizer('Você saiu da conta.'); },
   async 'excluir-conta'() {
-    if (!await perguntar('Excluir sua conta?', 'Seu perfil, foto, currículo, anúncios e candidaturas serão apagados. Não dá para desfazer.', 'Excluir tudo')) return;
+    if (!await perguntar('Excluir sua conta?', 'Seu perfil, foto, currículo, anúncios, candidaturas e conversas serão apagados. Não dá para desfazer.', 'Excluir tudo')) return;
     if (perfil.curriculo) certo(await sb.storage.from('curriculos').remove([user.id + '/curriculo.pdf']));
     if (perfil.empresa_curriculo) certo(await sb.storage.from('curriculos').remove([arquivoCv(user.id, 'pj')]));
     if (perfil.foto) certo(await sb.storage.from('fotos').remove([user.id + '/foto.jpg']));
@@ -453,12 +498,17 @@ const acoes = {
     try { const u = certo(await sb.storage.from('curriculos').createSignedUrl(arquivoCv(id, b.dataset.como), 60)).signedUrl; if (j) { j.opener = null; j.location = u; } else location.href = u; } catch (e) { j?.close(); throw e; }
   },
   async encerrar(id) { if (!await perguntar('Encerrar este anúncio?', 'Ele sai do site e não pode ser reaberto. Você continua vendo os candidatos.', 'Encerrar')) return; await rpc('encerrar_vaga', { qual: id }); await abrir(); dizer('Anúncio encerrado.'); },
-  async desistir(id) { if (!await perguntar('Retirar candidatura?', 'Quem anunciou deixa de ver seus dados.', 'Retirar')) return; await rpc('desistir', { qual: id }); minhas.delete(id); await abrir(); dizer('Candidatura retirada.'); },
+  async desistir(id) { if (!await perguntar('Retirar candidatura?', 'Quem anunciou deixa de ver seus dados. A conversa também é apagada.', 'Retirar')) return; await rpc('desistir', { qual: id }); minhas.delete(id); await abrir(); dizer('Candidatura retirada.'); },
   async denunciar(id) {
     if (!perfil) return pedirEntrada('denunciar');
     const r = await perguntar('Denunciar anúncio', 'Conte o que está errado. Quem anunciou não fica sabendo quem denunciou.', 'Enviar denúncia', { nome: 'O que aconteceu?', precisa: true });
     if (r) { await rpc('denunciar', { qual: id, texto: r.texto }); dizer('Denúncia enviada. Obrigado por avisar.'); }
   },
+  async 'denunciar-conversa'() {
+    const r = await perguntar('Denunciar conversa', 'O responsável pelo app vai poder ler esta conversa. A outra pessoa não fica sabendo.', 'Enviar denúncia', { nome: 'O que aconteceu?', precisa: true });
+    if (r) { await rpc('denunciar_conversa', { ...lerConversa(), texto: r.texto }); dizer('Denúncia enviada. Obrigado por avisar.'); }
+  },
+  async 'resolver-conversa'(id) { await rpc('admin_conversa_resolvida', { qual: id }); await abrir(); dizer('Denúncia resolvida.'); },
   async aprovar(id) { await rpc('admin_decidir', { qual: id, aprovar: true }); sb.functions?.invoke('avisar-vaga', { body: { vaga: id } }).catch(() => { }); await abrir(); dizer('Anúncio no ar.'); },
   async recusar(id) { const r = await perguntar('Recusar ou tirar do ar', 'A pessoa vai ver o motivo e pode corrigir.', 'Confirmar', { nome: 'Motivo', precisa: true }); if (r) { await rpc('admin_decidir', { qual: id, aprovar: false, texto: r.texto }); await abrir(); dizer('Anúncio recusado.'); } },
   async resolver(id) { await rpc('admin_denuncia_resolvida', { qual: id }); await abrir(); dizer('Denúncia resolvida.'); },
@@ -469,7 +519,7 @@ document.addEventListener('click', async e => {
   if (e.target.closest('nav a[href*="p=entrar"]')) { sessionStorage.removeItem('motivo'); sessionStorage.removeItem('volta'); }
   if (e.target.closest('#inst-ok')) return instalarApp();
   const ia = e.target.closest('#inst-avisos');
-  if (ia) { ia.disabled = true; try { if (await ativarAvisos()) { $('#instalar').close(); dizer('Pronto! Você vai receber aviso de trabalho novo neste celular.'); } } catch (x) { console.warn(x); dizer(traduzir(x)); } finally { ia.disabled = false; } return; }
+  if (ia) { ia.disabled = true; try { if (await ativarAvisos()) { $('#instalar').close(); dizer('Pronto! Os avisos estão ativados neste celular.'); } } catch (x) { console.warn(x); dizer(traduzir(x)); } finally { ia.disabled = false; } return; }
   const b = e.target.closest('[data-acao]');
   if (b) { if (b.disabled) return; b.disabled = true; try { await acoes[b.dataset.acao](b.dataset.id, b); } catch (x) { console.warn(x); dizer(traduzir(x)); } finally { b.disabled = false; } return; }
   const a = e.target.closest('a[href^="./"]');
@@ -481,7 +531,8 @@ document.addEventListener('change', async e => { // mostra a foto escolhida ante
   if (!b) { e.target.value = ''; return dizer('Não consegui abrir essa foto. Escolha outra imagem.'); }
   i.onload = () => { i.hidden = false; }; i.src = URL.createObjectURL(b);
 });
-document.addEventListener('input', e => { if (e.target.closest('#f-quiz')) ajustarQuiz(); if (e.target.dataset.mostrar) e.target.dataset.mostrar.split(',').forEach(i => { $('#' + i).type = e.target.checked ? 'text' : 'password'; }); if (e.target.name === 'papel' || e.target.id === 'p-pj') ajustarPerfil(); if (['busca', 'f-tipo', 'f-forma'].includes(e.target.id)) filtrar(); if (e.target.name === 'forma') ajustarForma(); if (e.target.name === 'plano' || e.target.id === 'v-inicio') dica(); });
+document.addEventListener('keydown', e => { if (e.target.id === 'm-texto' && e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover:hover)').matches) { e.preventDefault(); $('#f-mensagem').requestSubmit(); } });
+document.addEventListener('input', e => { if (e.target.id === 'm-texto') { e.target.style.height = ''; e.target.style.height = Math.min(e.target.scrollHeight + 2, 140) + 'px'; } if (e.target.closest('#f-quiz')) ajustarQuiz(); if (e.target.dataset.mostrar) e.target.dataset.mostrar.split(',').forEach(i => { $('#' + i).type = e.target.checked ? 'text' : 'password'; }); if (e.target.name === 'papel' || e.target.id === 'p-pj') ajustarPerfil(); if (['busca', 'f-tipo', 'f-forma'].includes(e.target.id)) filtrar(); if (e.target.name === 'forma') ajustarForma(); if (e.target.name === 'plano' || e.target.id === 'v-inicio') dica(); });
 addEventListener('popstate', abrir);
 
 // ===== começo =====
