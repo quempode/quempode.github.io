@@ -233,12 +233,11 @@ const telas = {
   },
   async pronto() {
     cabecalho('Cadastro pronto', 'Seu cadastro está pronto.');
-    const v = sessionStorage.getItem('volta'), m = sessionStorage.getItem('motivo'), trab = perfil.papel !== 'contratar', contr = perfil.papel !== 'trabalhar';
-    const naVaga = v?.includes('vaga=') && m !== 'anunciar', b = (href, t, claro) => `<a class="botao ${claro ? 'claro' : ''}" href="${esc(href)}">${t}</a>`;
-    const lista = [naVaga && ['./' + v, 'Voltar para a vaga'], (contr || m === 'anunciar') && ['./?p=anunciar', 'Criar meu anúncio'], trab && ['./', 'Ver trabalhos abertos'], trab && ['./?p=perfil', 'Colocar foto e currículo']].filter(Boolean);
+    const v = sessionStorage.getItem('volta'), trab = perfil.papel !== 'contratar';
+    const destino = v && !/p=(perfil|senha|pronto|entrar)/.test(v) ? './' + v : './'; // volta para a vaga ou para o anúncio que a pessoa estava abrindo
     sessionStorage.removeItem('volta'); sessionStorage.removeItem('motivo');
     return [`<div class="quiz pronto"><p class="festa" aria-hidden="true">🎉</p><h1>Tudo pronto, ${esc(perfil.nome.split(' ')[0])}!</h1><p>${trab ? 'Agora é só escolher um trabalho e tocar em "Quero esse serviço". Com foto e currículo, você chama mais atenção.' : 'Agora é só criar seu anúncio. Quem se interessar aparece em "Meus", com o contato.'}</p>
-      <div class="quiz-lista">${lista.map(([h, t], i) => b(h, t, i)).join('')}<button type="button" class="claro" data-acao="baixar-app">Baixar aplicativo</button></div></div>`];
+      <div class="quiz-lista"><a class="botao" href="${esc(destino)}">Continuar</a></div></div>`];
   },
   async anunciar(id) {
     cabecalho('Anunciar um serviço', 'Anuncie uma diária ou vaga em Costa Marques.');
