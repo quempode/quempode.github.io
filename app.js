@@ -157,11 +157,11 @@ const telas = {
     const p = perfil || { papel: 'trabalhar' };
     return [`<form id="f-perfil" class="form estreito"><h1 class="todo">${perfil ? 'Meu perfil' : 'Complete seu cadastro' + (motivo() ? ' ' + motivo() : '')}</h1>
       <fieldset class="todo"><legend>O que você procura agora?</legend><label class="marcar"><input type="radio" name="papel" value="trabalhar" ${p.papel === 'trabalhar' ? 'checked' : ''}>Quero trabalhar</label><label class="marcar"><input type="radio" name="papel" value="contratar" ${p.papel === 'contratar' ? 'checked' : ''}>Quero contratar</label><p class="fraco">Dá para fazer os dois com o mesmo cadastro.</p></fieldset>
-      <fieldset class="todo" id="p-avisos" ${p.papel === 'contratar' ? 'hidden' : ''}><legend>Avisos de trabalho novo</legend><p class="fraco">Marque os tipos de trabalho que você quer receber no celular quando sair um anúncio novo.</p><div class="tipos-aviso">${TIPOS.map(t => `<label class="marcar"><input type="checkbox" name="avisos" value="${t}" ${!perfil || (p.avisos || []).includes(t) ? 'checked' : ''}>${t}</label>`).join('')}</div>${perfil ? '<p class="fraco" id="p-avisos-estado"></p><div class="acoes"><button type="button" class="claro" data-acao="ativar-avisos" hidden>Ativar avisos neste celular</button></div>' : ''}</fieldset>
+      <fieldset class="todo" id="p-avisos" data-so-trabalho ${p.papel === 'contratar' ? 'hidden' : ''}><legend>Avisos de trabalho novo</legend><p class="fraco">Marque os tipos de trabalho que você quer receber no celular quando sair um anúncio novo.</p><div class="tipos-aviso">${TIPOS.map(t => `<label class="marcar"><input type="checkbox" name="avisos" value="${t}" ${!perfil || (p.avisos || []).includes(t) ? 'checked' : ''}>${t}</label>`).join('')}</div>${perfil ? '<p class="fraco" id="p-avisos-estado"></p><div class="acoes"><button type="button" class="claro" data-acao="ativar-avisos" hidden>Ativar avisos neste celular</button></div>' : ''}</fieldset>
       <label>Nome<input id="p-nome" required minlength="2" maxlength="60" autocomplete="name" value="${esc(p.nome)}"></label>
       <label>WhatsApp com DDD<input id="p-zap" type="tel" required maxlength="20" autocomplete="tel" placeholder="(69) 99999-0000" value="${p.whatsapp ? esc(fone(p.whatsapp)) : ''}"></label>
-      <label class="todo">Sua experiência<small>Só para quem quer trabalhar. Não escreva CPF nem endereço.</small><textarea id="p-sobre" rows="4" maxlength="600">${esc(p.sobre)}</textarea></label>
-      <label class="todo">Currículo em PDF, até 2 MB (se quiser)<small>${p.curriculo ? 'Você já tem um currículo guardado. Escolha outro para trocar.' : 'Só quem receber sua candidatura consegue abrir.'}</small><input id="p-pdf" type="file" accept="application/pdf"></label>
+      <label class="todo" data-so-trabalho ${p.papel === 'contratar' ? 'hidden' : ''}>Sua experiência<small>Não escreva CPF nem endereço.</small><textarea id="p-sobre" rows="4" maxlength="600">${esc(p.sobre)}</textarea></label>
+      <label class="todo" data-so-trabalho ${p.papel === 'contratar' ? 'hidden' : ''}>Currículo em PDF, até 2 MB (se quiser)<small>${p.curriculo ? 'Você já tem um currículo guardado. Escolha outro para trocar.' : 'Só quem receber sua candidatura consegue abrir.'}</small><input id="p-pdf" type="file" accept="application/pdf"></label>
       ${perfil ? '' : '<label class="marcar todo"><input id="p-aceito" type="checkbox" required><span>Tenho 18 anos ou mais e aceito as <a href="./?p=regras" target="_blank">regras de uso</a> e a <a href="./?p=privacidade" target="_blank">política de privacidade</a>.</span></label>'}
       <div class="todo acoes"><button>Salvar</button>${p.curriculo ? '<button type="button" class="claro" data-acao="apagar-curriculo">Apagar currículo</button>' : ''}<button type="button" class="claro" data-acao="sair">Sair da conta</button>${perfil ? '<button type="button" class="claro perigo" data-acao="excluir-conta">Excluir minha conta</button>' : ''}</div></form>`, mostrarEstadoAvisos];
   },
@@ -275,9 +275,8 @@ const envios = {
     emailCodigo = ''; await carregarPerfil(); await (perfil ? voltar('') : ir('./?p=perfil', true));
   },
   async 'f-perfil'(f) {
-    const novo = !perfil, pdf = $('#p-pdf').files[0];
+    const novo = !perfil, papel = f.papel.value, pdf = papel === 'trabalhar' && $('#p-pdf').files[0];
     if (pdf && (pdf.type !== 'application/pdf' || pdf.size > 2097152)) return dizer('O currículo precisa ser um PDF de até 2 MB.');
-    const papel = f.papel.value;
     await rpc('salvar_perfil', { p: { nome: $('#p-nome').value, whatsapp: $('#p-zap').value, papel, sobre: $('#p-sobre').value, avisos: [...f.querySelectorAll('[name=avisos]:checked')].map(x => x.value), aceito: !novo || $('#p-aceito').checked } });
     if (pdf) { certo(await sb.storage.from('curriculos').upload(user.id + '/curriculo.pdf', pdf, { upsert: true, contentType: 'application/pdf' })); await rpc('marcar_curriculo', { tem: true }); }
     await carregarPerfil(); await (novo ? voltar(papel === 'contratar' ? '?p=anunciar' : '') : abrir()); dizer(novo ? 'Cadastro pronto.' : 'Perfil salvo.'); if (novo) oferecerApp();
@@ -337,7 +336,7 @@ document.addEventListener('click', async e => {
   const a = e.target.closest('a[href^="./"]');
   if (a && !a.target && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) { e.preventDefault(); ir(a.getAttribute('href')); }
 });
-document.addEventListener('input', e => { if (e.target.name === 'papel' && $('#p-avisos')) $('#p-avisos').hidden = e.target.value !== 'trabalhar'; if (['busca', 'f-tipo', 'f-forma'].includes(e.target.id)) filtrar(); if (e.target.name === 'forma') ajustarForma(); if (e.target.name === 'plano' || e.target.id === 'v-inicio') dica(); });
+document.addEventListener('input', e => { if (e.target.name === 'papel') document.querySelectorAll('[data-so-trabalho]').forEach(x => x.hidden = e.target.value !== 'trabalhar'); if (['busca', 'f-tipo', 'f-forma'].includes(e.target.id)) filtrar(); if (e.target.name === 'forma') ajustarForma(); if (e.target.name === 'plano' || e.target.id === 'v-inicio') dica(); });
 addEventListener('popstate', abrir);
 
 // ===== começo =====
