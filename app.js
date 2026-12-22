@@ -66,7 +66,7 @@ async function mostrarEstadoAvisos() {
     : ehIphone() && !instalado() ? 'No iPhone, os avisos funcionam depois de instalar o app na tela de início.' : 'Este navegador não recebe avisos.';
 }
 function oferecerApp() {
-  const trabalha = perfil?.papel === 'trabalhar' && perfil.avisos?.length && podeAvisar();
+  const trabalha = perfil && perfil.papel !== 'contratar' && perfil.avisos?.length && podeAvisar();
   if (instalado() && !trabalha) return;
   const d = $('#instalar'), ios = ehIphone();
   $('#inst-t').textContent = instalado() ? 'Ative os avisos de trabalho' : 'Baixe o app QuemPode';
@@ -115,14 +115,53 @@ const preco = v => v.valor == null ? '<p class="valor">Valor a combinar</p>' : `
 const quando = v => v.forma === 'diaria' ? `Começa ${data(v.inicio)}, ${plural(v.dias, 'dia', 'dias')}, ${plural(v.pessoas, 'pessoa', 'pessoas')}` : `Vaga de emprego, ${plural(v.pessoas, 'pessoa', 'pessoas')}`;
 const inclui = v => [v.almoco && 'almoço', v.transporte && 'transporte'].filter(Boolean).join(' e ');
 const selo = v => v.urgente ? '<span class="selo">Urgente</span>' : '';
-const resumo = v => `${selo(v)}<h3><a href="./?vaga=${esc(v.id)}">${esc(v.titulo)}</a></h3>${preco(v)}<p>${esc(v.lugar)}. ${quando(v)}.</p><p class="fraco">${anunciante(v)}${inclui(v) ? '. Inclui ' + inclui(v) : ''}.</p>${v.total ? `<p class="fraco"><b>${candidatos(v.total)}.</b></p>` : ''}`;
-const anunciante = v => `${esc(v.quem)} (${v.anunciante === 'pj' ? 'empresa' : 'pessoa física'})`;
+const resumo = v => `${selo(v)}<h3><a href="./?vaga=${esc(v.id)}">${esc(v.titulo)}</a></h3>${preco(v)}<p>${esc(v.lugar)}. ${quando(v)}.</p><p class="fraco">${esc(v.quem)}${inclui(v) ? '. Inclui ' + inclui(v) : ''}.</p>${v.total ? `<p class="fraco"><b>${candidatos(v.total)}.</b></p>` : ''}`;
 const arquivoCv = (id, como) => id + (como === 'pj' ? '/curriculo-empresa.pdf' : '/curriculo.pdf');
 const candidatos = n => n ? plural(n, 'pessoa já se candidatou', 'pessoas já se candidataram') : 'Ninguém se candidatou ainda. Seja o primeiro';
 const zap = (numero, texto) => `https://wa.me/${numero ? '55' + numero : ''}?text=${encodeURIComponent(texto)}`;
 const enderecoVaga = v => `${location.origin}${location.pathname}?vaga=${v.id}`;
 const compartilhar = v => `<a class="botao claro" target="_blank" rel="noopener" href="${esc(zap('', `${v.titulo} em Costa Marques${v.valor == null ? '' : ', ' + reais(v.valor) + (v.forma === 'diaria' ? ' por dia' : ' por mês')}. Veja e se candidate: ${enderecoVaga(v)}`))}">Enviar no WhatsApp</a>`;
 const vazio = (t, link, nome) => `<div class="vazio"><p>${t}</p>${link ? `<a class="botao" href="${link}">${nome}</a>` : ''}</div>`;
+
+// ===== cadastro em forma de quiz: uma pergunta por tela =====
+const PAPEIS = { trabalhar: ['💪', 'Quero trabalhar', 'Ver serviços e me candidatar'], contratar: ['🤝', 'Quero contratar', 'Anunciar e achar quem faça'], ambos: ['🔄', 'Os dois', 'Trabalhar e também contratar'] };
+const DESENHOS = { 'Limpeza': '🧹', 'Babá e cuidados': '👶', 'Construção': '🧱', 'Comércio': '🛒', 'Roça e gado': '🐄', 'Outros': '✨' };
+const FRASES = ['Tenho experiência', 'Aprendo rápido', 'Posso começar logo', 'Tenho transporte', 'Trabalho nos fins de semana'];
+const lerQuiz = () => { try { return JSON.parse(sessionStorage.getItem('quiz')) || {}; } catch { return {}; } };
+const guardarQuiz = q => sessionStorage.setItem('quiz', JSON.stringify(q));
+const passosQuiz = q => q.papel === 'contratar' ? ['papel', 'nome', 'zap', 'fim'] : ['papel', 'nome', 'zap', 'avisos', 'sobre', 'fim'];
+function telaQuiz() {
+  const q = lerQuiz(), passos = passosQuiz(q), n = Math.min(q.n || 0, passos.length - 1), passo = passos[n], nome = esc((q.nome || '').split(' ')[0]);
+  cabecalho('Seu cadastro', 'Seu cadastro no QuemPode.');
+  const escolha = (tipo, campo, valor, desenho, titulo, texto, marcado) => `<label class="escolha"><input type="${tipo}" name="${campo}" value="${esc(valor)}" ${marcado ? 'checked' : ''}><span class="desenho" aria-hidden="true">${desenho}</span><span><b>${titulo}</b>${texto ? `<small>${texto}</small>` : ''}</span></label>`;
+  const [pergunta, ajuda, corpo, botao] = {
+    papel: () => ['O que você procura?', 'Toque em uma opção. Dá para mudar depois.', `<div class="escolhas">${Object.entries(PAPEIS).map(([k, [d, t, x]]) => escolha('radio', 'q-papel', k, d, t, x, q.papel === k)).join('')}</div>`, 'Continuar'],
+    nome: () => ['Como você se chama?', q.papel === 'trabalhar' ? 'Escreva seu nome e sobrenome.' : 'Escreva seu nome. Se for empresa, pode ser o nome dela.', `<input id="q-nome" class="grande" aria-label="Seu nome" required minlength="2" maxlength="60" autocomplete="name" value="${esc(q.nome)}">`, 'Continuar'],
+    zap: () => [`Prazer, ${nome}! Qual é o seu WhatsApp?`, q.papel === 'contratar' ? 'Ele não aparece no anúncio.' : 'Ninguém vê seu número no site. Ele só vai para quem receber sua candidatura.', `<input id="q-zap" class="grande" aria-label="WhatsApp com DDD" type="tel" inputmode="tel" required maxlength="20" autocomplete="tel" placeholder="(69) 99999-0000" value="${esc(q.zap)}">`, 'Continuar'],
+    avisos: () => ['Que tipo de trabalho você quer?', 'Pode marcar vários. ' + (LOCAL || window.CONFIG?.chaveAvisos ? 'A gente avisa quando aparecer um novo.' : 'Em breve, a gente avisa no celular quando aparecer um novo.'), `<div class="escolhas duas">${TIPOS.map(t => escolha('checkbox', 'q-avisos', t, DESENHOS[t], t, '', q.avisos?.includes(t))).join('')}</div><button type="button" class="claro" data-acao="quiz-todos">Marcar todos</button>`, 'Continuar'],
+    sobre: () => ['Fale um pouco sobre você', 'Onde já trabalhou? O que sabe fazer? Toque nas frases prontas ou escreva do seu jeito.', `<div class="frases">${FRASES.map(f => `<button type="button" class="claro" data-acao="quiz-frase" data-id="${f}">+ ${f}</button>`).join('')}</div><textarea id="q-sobre" aria-label="Sobre você" rows="5" maxlength="600" placeholder="Ex.: Trabalhei dois anos em mercado e faço faxina em casas.">${esc(q.sobre)}</textarea><p class="fraco">Não escreva CPF nem endereço.</p>`, 'Continuar'],
+    fim: () => [`Falta só confirmar, ${nome}!`, 'O QuemPode é só para maiores de idade.', `<label class="escolha"><input id="q-aceito" type="checkbox" required><span><b>Tenho 18 anos ou mais</b><small>E aceito as <a href="./?p=regras" target="_blank">regras de uso</a> e a <a href="./?p=privacidade" target="_blank">política de privacidade</a>.</small></span></label>`, 'Concluir cadastro'],
+  }[passo]();
+  return [`<form id="f-quiz" class="quiz" data-passo="${passo}"><div class="andamento"><p class="fraco">Pergunta ${n + 1} de ${passos.length}</p><progress max="${passos.length}" value="${n + 1}" aria-label="Andamento do cadastro"></progress></div>
+    <h1>${pergunta}</h1><p class="fraco">${ajuda}</p>${corpo}
+    <div class="quiz-botoes">${n ? '<button type="button" class="claro" data-acao="quiz-voltar">Voltar</button>' : '<button type="button" class="claro" data-acao="sair">Sair</button>'}<button id="q-ir">${botao}</button></div></form>`, () => { $('#q-nome, #q-zap')?.focus(); ajustarQuiz(); }];
+}
+// nas perguntas que podem ficar em branco, o botão vira "Pular"
+function ajustarQuiz() {
+  const f = $('#f-quiz'); if (!f) return;
+  const vazio = f.dataset.passo === 'avisos' ? !f.querySelector('[name=q-avisos]:checked') : f.dataset.passo === 'sobre' ? !$('#q-sobre').value.trim() : null;
+  if (vazio !== null) $('#q-ir').textContent = vazio ? 'Pular' : 'Continuar';
+  if (f.dataset.passo === 'papel') $('#q-ir').disabled = !f.querySelector(':checked');
+}
+function anotarQuiz() { // guarda o que está na tela, para não perder ao voltar ou atualizar
+  const f = $('#f-quiz'), q = lerQuiz(); if (!f) return q;
+  if (f.dataset.passo === 'papel') q.papel = f.querySelector(':checked')?.value;
+  if ($('#q-nome')) q.nome = $('#q-nome').value.trim();
+  if ($('#q-zap')) q.zap = $('#q-zap').value.trim();
+  if (f.dataset.passo === 'avisos') q.avisos = [...f.querySelectorAll(':checked')].map(x => x.value);
+  if ($('#q-sobre')) q.sobre = $('#q-sobre').value.trim();
+  guardarQuiz(q); return q;
+}
 
 // ===== telas =====
 const telas = {
@@ -147,7 +186,7 @@ const telas = {
       jobLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', addressLocality: 'Costa Marques', addressRegion: 'RO', addressCountry: 'BR' } },
       ...(v.valor != null && { baseSalary: { '@type': 'MonetaryAmount', currency: 'BRL', value: { '@type': 'QuantitativeValue', value: Number(v.valor), unitText: v.forma === 'diaria' ? 'DAY' : 'MONTH' } } }) });
     return [`<article class="estreito cartao">${selo(v)}<h1>${esc(v.titulo)}</h1>${preco(v)}<p>${esc(v.lugar)}. ${quando(v)}.</p><p>${inclui(v) ? 'Inclui ' + inclui(v) + '.' : 'Almoço e transporte não incluídos.'}</p>
-      ${v.detalhes ? `<p class="texto">${esc(v.detalhes)}</p>` : ''}<p class="fraco">Anunciado por ${anunciante(v)}. ${esc(v.tipo)}.</p><p><b>${candidatos(v.total)}.</b></p>
+      ${v.detalhes ? `<p class="texto">${esc(v.detalhes)}</p>` : ''}<p class="fraco">Anunciado por ${esc(v.quem)}. ${esc(v.tipo)}.</p><p><b>${candidatos(v.total)}.</b></p>
       ${minhas.has(v.id) ? '<p class="bom">Você já se candidatou. Só quem anunciou vê seus dados e pode chamar você no WhatsApp.</p>' : `<form id="f-candidatar" class="largo-p" data-id="${esc(v.id)}">${perfil?.como_empresa ? `<fieldset><legend>Qual currículo quer enviar?</legend><label class="marcar"><input type="radio" name="como" value="pf" checked>Pessoa física: ${esc(perfil.nome)}</label><label class="marcar"><input type="radio" name="como" value="pj">Empresa: ${esc(perfil.empresa_nome)}</label></fieldset>` : ''}<label>Recado para quem contrata (se quiser)<textarea id="c-msg" rows="3" maxlength="400" placeholder="Ex.: Tenho experiência e posso começar cedo."></textarea></label><p class="fraco">Só quem anunciou vai ver seu perfil: nome, foto, WhatsApp, e-mail, descrição e currículo.</p><button>Quero esse serviço</button></form>`}
       <div class="acoes">${compartilhar(v)}<button class="claro" data-acao="denunciar" data-id="${esc(v.id)}">Denunciar</button></div></article>`];
   },
@@ -175,13 +214,12 @@ const telas = {
       <div class="todo acoes"><button>Salvar senha</button>${temSenha() ? '<a class="botao claro" href="./?p=perfil">Cancelar</a>' : '<button type="button" class="claro" data-acao="sair">Sair da conta</button>'}</div></form>`, () => $('#n-senha').focus()];
   },
   async perfil() {
+    if (!perfil) return telaQuiz();
     cabecalho('Meu perfil', 'Seu cadastro.');
-    const p = perfil || { papel: 'trabalhar' };
-    return [`<form id="f-perfil" class="form estreito"><h1 class="todo">${perfil ? 'Meu perfil' : 'Complete seu cadastro' + (motivo() ? ' ' + motivo() : '')}</h1>
-      <fieldset class="todo"><legend>O que você procura agora?</legend><label class="marcar"><input type="radio" name="papel" value="trabalhar" ${p.papel === 'trabalhar' ? 'checked' : ''}>Quero trabalhar</label><label class="marcar"><input type="radio" name="papel" value="contratar" ${p.papel === 'contratar' ? 'checked' : ''}>Quero contratar</label><p class="fraco">Dá para fazer os dois com o mesmo cadastro.</p></fieldset>
-      <fieldset class="todo" data-ver="contratar"><legend>Você contrata como?</legend><label class="marcar"><input type="radio" name="contrata" value="pf" ${p.contrata_como === 'pj' ? '' : 'checked'}>Sou pessoa física</label><label class="marcar"><input type="radio" name="contrata" value="pj" ${p.contrata_como === 'pj' ? 'checked' : ''}>Sou pessoa jurídica (empresa ou MEI)</label></fieldset>
-      <fieldset class="todo" id="p-avisos" data-ver="trabalhar"><legend>Avisos de trabalho novo</legend><p class="fraco">Marque os tipos de trabalho que você quer receber no celular quando sair um anúncio novo.</p><div class="tipos-aviso">${TIPOS.map(t => `<label class="marcar"><input type="checkbox" name="avisos" value="${t}" ${!perfil || (p.avisos || []).includes(t) ? 'checked' : ''}>${t}</label>`).join('')}</div>${perfil ? '<p class="fraco" id="p-avisos-estado"></p><div class="acoes"><button type="button" class="claro" data-acao="ativar-avisos" hidden>Ativar avisos neste celular</button></div>' : ''}</fieldset>
-      <label class="todo" data-ver="contratar-pj">Nome da empresa<small>É o nome que aparece nos seus anúncios.</small><input class="p-empresa" maxlength="60" minlength="2" autocomplete="organization" value="${esc(p.empresa_nome)}"></label>
+    const p = perfil;
+    return [`<form id="f-perfil" class="form estreito"><h1 class="todo">Meu perfil</h1>
+      <fieldset class="todo"><legend>O que você procura?</legend>${Object.entries(PAPEIS).map(([k, [, n]]) => `<label class="marcar"><input type="radio" name="papel" value="${k}" ${p.papel === k ? 'checked' : ''}>${n}</label>`).join('')}</fieldset>
+      <fieldset class="todo" id="p-avisos" data-ver="trabalhar"><legend>Avisos de trabalho novo</legend><p class="fraco">Marque os tipos de trabalho que você quer receber no celular quando sair um anúncio novo.</p><div class="tipos-aviso">${TIPOS.map(t => `<label class="marcar"><input type="checkbox" name="avisos" value="${t}" ${(p.avisos || []).includes(t) ? 'checked' : ''}>${t}</label>`).join('')}</div><p class="fraco" id="p-avisos-estado"></p><div class="acoes"><button type="button" class="claro" data-acao="ativar-avisos" hidden>Ativar avisos neste celular</button></div></fieldset>
       <label>Seu nome<input id="p-nome" required minlength="2" maxlength="60" autocomplete="name" value="${esc(p.nome)}"></label>
       <label>WhatsApp com DDD<input id="p-zap" type="tel" required maxlength="20" autocomplete="tel" placeholder="(69) 99999-0000" value="${p.whatsapp ? esc(fone(p.whatsapp)) : ''}"></label>
       <div class="todo foto-campo" data-ver="trabalhar"><img id="p-foto-ver" class="foto" alt="Sua foto" ${p.foto ? `data-foto="${esc(user.id)}"` : ''} hidden><label>Sua foto (se quiser)<small>Tire na hora ou escolha do celular. Só quem receber sua candidatura vê.</small><input id="p-foto" type="file" accept="image/*"></label></div>
@@ -191,12 +229,20 @@ const telas = {
         <label data-ver="trabalhar-pj">Nome da empresa<input class="p-empresa" maxlength="60" minlength="2" autocomplete="organization" value="${esc(p.empresa_nome)}"></label>
         <label data-ver="trabalhar-pj">Fale sobre a empresa (se quiser)<small>Serviços que faz e trabalhos que já entregou.</small><textarea id="p-emp-sobre" rows="4" maxlength="600" placeholder="Ex.: Fazemos pintura e pequenas reformas há cinco anos.">${esc(p.empresa_sobre)}</textarea></label>
         <label data-ver="trabalhar-pj">Currículo da empresa em PDF, até 2 MB (se quiser)<small>${p.empresa_curriculo ? 'Você já tem um guardado. Escolha outro para trocar.' : 'Só quem receber sua candidatura como empresa consegue abrir.'}</small><input id="p-emp-pdf" type="file" accept="application/pdf"></label></fieldset>
-      ${perfil ? '' : '<label class="marcar todo"><input id="p-aceito" type="checkbox" required><span>Tenho 18 anos ou mais e aceito as <a href="./?p=regras" target="_blank">regras de uso</a> e a <a href="./?p=privacidade" target="_blank">política de privacidade</a>.</span></label>'}
-      <div class="todo acoes"><button>Salvar</button>${p.curriculo ? '<button type="button" class="claro" data-acao="apagar-curriculo">Apagar currículo</button>' : ''}${p.empresa_curriculo ? '<button type="button" class="claro" data-acao="apagar-curriculo" data-id="pj">Apagar currículo da empresa</button>' : ''}${p.foto ? '<button type="button" class="claro" data-acao="apagar-foto">Apagar foto</button>' : ''}<button type="button" class="claro" data-acao="sair">Sair da conta</button>${perfil ? '<button type="button" class="claro" data-acao="trocar-senha">Trocar senha</button>' : ''}${perfil ? '<button type="button" class="claro perigo" data-acao="excluir-conta">Excluir minha conta</button>' : ''}</div></form>`, () => { ajustarPerfil(); mostrarEstadoAvisos(); mostrarFotos(); }];
+      <div class="todo acoes"><button>Salvar</button>${p.curriculo ? '<button type="button" class="claro" data-acao="apagar-curriculo">Apagar currículo</button>' : ''}${p.empresa_curriculo ? '<button type="button" class="claro" data-acao="apagar-curriculo" data-id="pj">Apagar currículo da empresa</button>' : ''}${p.foto ? '<button type="button" class="claro" data-acao="apagar-foto">Apagar foto</button>' : ''}<button type="button" class="claro" data-acao="sair">Sair da conta</button><button type="button" class="claro" data-acao="trocar-senha">Trocar senha</button><button type="button" class="claro perigo" data-acao="excluir-conta">Excluir minha conta</button></div></form>`, () => { ajustarPerfil(); mostrarEstadoAvisos(); mostrarFotos(); }];
+  },
+  async pronto() {
+    cabecalho('Cadastro pronto', 'Seu cadastro está pronto.');
+    const v = sessionStorage.getItem('volta'), m = sessionStorage.getItem('motivo'), trab = perfil.papel !== 'contratar', contr = perfil.papel !== 'trabalhar';
+    const naVaga = v?.includes('vaga=') && m !== 'anunciar', b = (href, t, claro) => `<a class="botao ${claro ? 'claro' : ''}" href="${esc(href)}">${t}</a>`;
+    const lista = [naVaga && ['./' + v, 'Voltar para a vaga'], (contr || m === 'anunciar') && ['./?p=anunciar', 'Criar meu anúncio'], trab && ['./', 'Ver trabalhos abertos'], trab && ['./?p=perfil', 'Colocar foto e currículo']].filter(Boolean);
+    sessionStorage.removeItem('volta'); sessionStorage.removeItem('motivo');
+    return [`<div class="quiz pronto"><p class="festa" aria-hidden="true">🎉</p><h1>Tudo pronto, ${esc(perfil.nome.split(' ')[0])}!</h1><p>${trab ? 'Agora é só escolher um trabalho e tocar em "Quero esse serviço". Com foto e currículo, você chama mais atenção.' : 'Agora é só criar seu anúncio. Quem se interessar aparece em "Meus", com o contato.'}</p>
+      <div class="quiz-lista">${lista.map(([h, t], i) => b(h, t, i)).join('')}<button type="button" class="claro" data-acao="baixar-app">Baixar aplicativo</button></div></div>`];
   },
   async anunciar(id) {
     cabecalho('Anunciar um serviço', 'Anuncie uma diária ou vaga em Costa Marques.');
-    let v = { forma: 'diaria', semanas: 1, pessoas: 1, dias: 1, quem: perfil.papel !== 'contratar' ? '' : perfil.contrata_como === 'pj' ? perfil.empresa_nome : perfil.nome };
+    let v = { forma: 'diaria', semanas: 1, pessoas: 1, dias: 1, quem: perfil.papel === 'trabalhar' ? '' : perfil.nome };
     if (id) { v = (await rpc('minhas_vagas')).find(x => x.id === id); if (!v) return [vazio('Anúncio não encontrado.', './?p=meus', 'Ver meus anúncios')]; }
     const inicio = v.inicio && v.inicio >= hoje() ? v.inicio : '';
     return [`<form id="f-vaga" class="form estreito" data-id="${esc(id || '')}"><h1 class="todo">${id ? 'Editar anúncio' : 'Anunciar um serviço'}</h1>
@@ -262,12 +308,12 @@ function filtrar() {
   $('#conta').textContent = plural(r.length, 'anúncio', 'anúncios');
   $('#lista').innerHTML = r.map(v => `<article class="cartao">${resumo(v)}<div class="acoes"><a class="botao" href="./?vaga=${esc(v.id)}">Ver e se candidatar</a></div></article>`).join('') || (vagas.length ? vazio('Nenhum serviço encontrado. Tente outra palavra ou tipo.') : vazio('Ainda não há serviços abertos. Precisa de alguém? Anuncie de graça.', './?p=anunciar', 'Anunciar um serviço'));
 }
-// mostra só os campos da escolha: trabalhar ou contratar, pessoa física ou empresa
+// mostra só os campos da escolha: quem só contrata não vê os de trabalho
 function ajustarPerfil() {
   const f = $('#f-perfil'); if (!f) return;
-  const papel = f.papel.value, pj = papel === 'contratar' ? f.contrata.value === 'pj' : $('#p-pj').checked;
-  f.querySelectorAll('[data-ver]').forEach(x => { x.hidden = ![papel, pj && papel + '-pj'].includes(x.dataset.ver); });
-  f.querySelectorAll('.p-empresa').forEach(x => { x.required = !(x.disabled = x.closest('[data-ver$="-pj"]').hidden); });
+  const trabalha = f.papel.value !== 'contratar', pj = trabalha && $('#p-pj').checked;
+  f.querySelectorAll('[data-ver]').forEach(x => { x.hidden = !(x.dataset.ver === 'trabalhar-pj' ? pj : trabalha); });
+  f.querySelectorAll('.p-empresa').forEach(x => { x.required = !(x.disabled = !pj); });
 }
 function ajustarForma() {
   const d = $('#f-vaga [name=forma]:checked').value === 'diaria';
@@ -291,8 +337,8 @@ async function abrir() {
   const n = ++vez, q = new URLSearchParams(location.search), id = q.get('vaga') || q.get('id');
   let p = q.get('vaga') ? 'vaga' : q.get('p') || 'inicio';
   if (!Object.hasOwn(telas, p)) p = 'inicio';
-  const fechada = ['perfil', 'anunciar', 'meus', 'admin', 'senha'].includes(p);
-  if (!['entrar', 'perfil', 'senha'].includes(p)) sessionStorage.removeItem('motivo');
+  const fechada = ['perfil', 'anunciar', 'meus', 'admin', 'senha', 'pronto'].includes(p);
+  if (!['entrar', 'perfil', 'senha', 'pronto'].includes(p)) sessionStorage.removeItem('motivo');
   // entrou com o código, mas ainda não criou a senha
   if (fechada && user && !temSenha() && p !== 'senha') { if (p !== 'perfil') sessionStorage.setItem('volta', location.search); return ir('./?p=senha', true); }
   if (fechada && !['perfil', 'senha'].includes(p) && !(user && perfil)) return pedirEntrada(p);
@@ -345,16 +391,26 @@ const envios = {
     const nova = entrada === 'esqueci' || !temSenha(); emailCodigo = entrada = ''; await carregarPerfil();
     await (nova ? ir('./?p=senha', true) : perfil ? voltar('') : ir('./?p=perfil', true));
   },
+  async 'f-quiz'(f) {
+    const q = anotarQuiz(), passos = passosQuiz(q), passo = f.dataset.passo;
+    if (passo === 'papel' && !q.papel) return dizer('Toque em uma opção para continuar.');
+    if (passo === 'nome' && q.nome.length < 2) return dizer('Escreva seu nome para continuar.');
+    if (passo === 'zap' && !/^(55)?[1-9]\d{9,10}$/.test(q.zap.replace(/\D/g, ''))) return dizer('Confira o WhatsApp: escreva o DDD e o número.');
+    if (passo !== 'fim') { q.n = passos.indexOf(passo) + 1; guardarQuiz(q); $("#msg").hidden = true; return abrir(); }
+    const trab = q.papel !== 'contratar';
+    await rpc('salvar_perfil', { p: { nome: q.nome, whatsapp: q.zap, papel: q.papel, sobre: trab ? q.sobre || '' : '', avisos: trab ? q.avisos || [] : [], aceito: $('#q-aceito').checked } });
+    sessionStorage.removeItem('quiz'); await carregarPerfil(); await ir('./?p=pronto', true);
+  },
   async 'f-perfil'(f) {
-    const novo = !perfil, papel = f.papel.value, pdf = papel === 'trabalhar' && $('#p-pdf').files[0], pdfPj = papel === 'trabalhar' && $('#p-pj').checked && $('#p-emp-pdf').files[0];
-    const arquivoFoto = papel === 'trabalhar' && $('#p-foto').files[0], foto = arquivoFoto && await prepararFoto(arquivoFoto);
+    const papel = f.papel.value, trabalha = papel !== 'contratar', pdf = trabalha && $('#p-pdf').files[0], pdfPj = trabalha && $('#p-pj').checked && $('#p-emp-pdf').files[0];
+    const arquivoFoto = trabalha && $('#p-foto').files[0], foto = arquivoFoto && await prepararFoto(arquivoFoto);
     if (arquivoFoto && !foto) return dizer('Não consegui abrir essa foto. Escolha outra imagem.');
     if ([pdf, pdfPj].some(x => x && (x.type !== 'application/pdf' || x.size > 2097152))) return dizer('O currículo precisa ser um PDF de até 2 MB.');
-    await rpc('salvar_perfil', { p: { nome: $('#p-nome').value, whatsapp: $('#p-zap').value, papel, sobre: $('#p-sobre').value, contrata_como: f.contrata.value, como_empresa: $('#p-pj').checked, empresa_nome: $('.p-empresa').value, empresa_sobre: $('#p-emp-sobre').value, avisos: [...f.querySelectorAll('[name=avisos]:checked')].map(x => x.value), aceito: !novo || $('#p-aceito').checked } });
+    await rpc('salvar_perfil', { p: { nome: $('#p-nome').value, whatsapp: $('#p-zap').value, papel, sobre: $('#p-sobre').value, como_empresa: $('#p-pj').checked, empresa_nome: $('.p-empresa').value, empresa_sobre: $('#p-emp-sobre').value, avisos: [...f.querySelectorAll('[name=avisos]:checked')].map(x => x.value), aceito: true } });
     if (foto) { certo(await sb.storage.from('fotos').upload(user.id + '/foto.jpg', foto, { upsert: true, contentType: 'image/jpeg' })); await rpc('marcar_foto', { tem: true }); }
     if (pdf) { certo(await sb.storage.from('curriculos').upload(user.id + '/curriculo.pdf', pdf, { upsert: true, contentType: 'application/pdf' })); await rpc('marcar_curriculo', { tem: true }); }
     if (pdfPj) { certo(await sb.storage.from('curriculos').upload(arquivoCv(user.id, 'pj'), pdfPj, { upsert: true, contentType: 'application/pdf' })); await rpc('marcar_curriculo_empresa', { tem: true }); }
-    await carregarPerfil(); await (novo ? voltar(papel === 'contratar' ? '?p=anunciar' : '') : abrir()); dizer(novo ? 'Cadastro pronto.' : 'Perfil salvo.'); if (novo) oferecerApp();
+    await carregarPerfil(); await abrir(); dizer('Perfil salvo.');
   },
   async 'f-vaga'(f) {
     const v = i => $('#v-' + i), forma = f.forma.value, d = forma === 'diaria';
@@ -375,11 +431,15 @@ document.addEventListener('submit', async e => {
 // ===== botões =====
 const acoes = {
   recarregar: () => abrir(),
+  'quiz-voltar': () => { const q = anotarQuiz(); q.n = Math.max(0, (q.n || 0) - 1); guardarQuiz(q); return abrir(); },
+  'quiz-todos': () => { document.querySelectorAll('[name=q-avisos]').forEach(x => { x.checked = true; }); ajustarQuiz(); },
+  'quiz-frase': (t, b) => { const c = $('#q-sobre'); c.value = (c.value.trim() + (c.value.trim() ? (/[.!?]$/.test(c.value.trim()) ? ' ' : '. ') : '') + t + '.').slice(0, 600); b.hidden = true; ajustarQuiz(); },
+  'baixar-app': () => oferecerApp(),
   'modo-entrada': m => { emailLogin = $('#e-email').value.trim(); entrada = m; return abrir(); },
   'trocar-senha': () => ir('./?p=senha'),
   'outro-email': () => { emailCodigo = ''; return abrir(); },
   async 'ativar-avisos'() { if (await ativarAvisos()) { await mostrarEstadoAvisos(); dizer('Pronto! Você vai receber aviso de trabalho novo neste celular.'); } },
-  async sair() { await desativarAvisos(); await sb.auth.signOut(); user = perfil = null; minhas = new Set(); sessionStorage.removeItem('volta'); await ir('./'); dizer('Você saiu da conta.'); },
+  async sair() { await desativarAvisos(); await sb.auth.signOut(); user = perfil = null; minhas = new Set(); sessionStorage.removeItem('volta'); sessionStorage.removeItem('quiz'); await ir('./'); dizer('Você saiu da conta.'); },
   async 'excluir-conta'() {
     if (!await perguntar('Excluir sua conta?', 'Seu perfil, foto, currículo, anúncios e candidaturas serão apagados. Não dá para desfazer.', 'Excluir tudo')) return;
     if (perfil.curriculo) certo(await sb.storage.from('curriculos').remove([user.id + '/curriculo.pdf']));
@@ -422,7 +482,7 @@ document.addEventListener('change', async e => { // mostra a foto escolhida ante
   if (!b) { e.target.value = ''; return dizer('Não consegui abrir essa foto. Escolha outra imagem.'); }
   i.onload = () => { i.hidden = false; }; i.src = URL.createObjectURL(b);
 });
-document.addEventListener('input', e => { if (e.target.dataset.mostrar) e.target.dataset.mostrar.split(',').forEach(i => { $('#' + i).type = e.target.checked ? 'text' : 'password'; }); if (['papel', 'contrata'].includes(e.target.name) || e.target.id === 'p-pj') ajustarPerfil(); if (e.target.classList.contains('p-empresa')) document.querySelectorAll('.p-empresa').forEach(x => { if (x !== e.target) x.value = e.target.value; }); if (['busca', 'f-tipo', 'f-forma'].includes(e.target.id)) filtrar(); if (e.target.name === 'forma') ajustarForma(); if (e.target.name === 'plano' || e.target.id === 'v-inicio') dica(); });
+document.addEventListener('input', e => { if (e.target.closest('#f-quiz')) ajustarQuiz(); if (e.target.dataset.mostrar) e.target.dataset.mostrar.split(',').forEach(i => { $('#' + i).type = e.target.checked ? 'text' : 'password'; }); if (e.target.name === 'papel' || e.target.id === 'p-pj') ajustarPerfil(); if (['busca', 'f-tipo', 'f-forma'].includes(e.target.id)) filtrar(); if (e.target.name === 'forma') ajustarForma(); if (e.target.name === 'plano' || e.target.id === 'v-inicio') dica(); });
 addEventListener('popstate', abrir);
 
 // ===== começo =====
