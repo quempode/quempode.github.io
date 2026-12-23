@@ -5,7 +5,7 @@ const MINIMO = 10; // letras na descrição do anúncio (o banco confere também
 let areas = [], areaVista = '', servicoVisto = '', formaVista = ''; // áreas e serviços vêm do banco: o responsável muda pelo painel
 const carregarAreas = async () => { let ligada; [areas, ligada] = await Promise.all([rpc('areas'), rpc('cobranca_ligada')]); GRATIS = !ligada; };
 // tabela de preços: tipo → semanas → [normal, urgente]. GRATIS vem do banco: o responsável liga a cobrança no painel.
-const PRECOS = { diaria: { 1: [5, 10], 2: [7.5, 15], 3: [10, 20] }, emprego: { 1: [10, 20], 2: [15, 30], 3: [20, 40] } }, PRECO_RAPIDO = 1; let GRATIS = true; // serviço rápido: preço único, 3 dias no ar
+const PRECOS = { diaria: { 1: [5, 10], 2: [7.5, 15], 3: [10, 20] }, emprego: { 1: [10, 20], 2: [15, 30], 3: [20, 40] } }, PRECO_RAPIDO = 2.5; let GRATIS = true; // serviço rápido: preço único, 3 dias no ar
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const plural = (n, a, b) => `${n} ${n == 1 ? a : b}`;
 const sem = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -440,7 +440,7 @@ const telas = {
     await carregarAreas().catch(() => { });
     cabecalho('Regras de uso', 'Regras de uso do QuemPode.', '?p=regras');
     return [`<article class="leitura estreito"><h1>Regras de uso</h1>${dono()}
-      <p>O site aproxima quem precisa de um serviço de quem quer trabalhar. Não contratamos, não pagamos e não intermediamos o trabalho: o acordo é entre as duas pessoas.</p>
+      <p>O app aproxima quem precisa de um serviço de quem quer trabalhar. Não contratamos, não pagamos e não intermediamos o trabalho: o acordo é entre as duas pessoas.</p>
       <h2>Para todos</h2><ul><li>É preciso ter 18 anos ou mais.</li><li>Use dados verdadeiros e trate as pessoas com respeito, inclusive nas mensagens.</li><li>Não conferimos documentos nem antecedentes. Peça referências, principalmente para cuidar de crianças e idosos.</li></ul>
       <h2>Para quem contrata</h2><ul><li>Anuncie apenas serviços reais e legais, com valor e condições verdadeiros.</li><li>É proibido cobrar qualquer valor do candidato.</li><li>É proibido escolher por cor, raça, sexo, idade, religião, estado civil, gravidez, deficiência ou orientação sexual, salvo quando a lei permitir.</li><li>Diária é trabalho de vez em quando. Em casa de família, mais de 2 dias por semana na mesma casa já é emprego doméstico, com carteira assinada.</li><li>Vaga de emprego é com carteira assinada.</li><li>Registro, segurança, pagamento e impostos são responsabilidade de quem contrata. Mesmo um serviço curto, inclusive na roça, pode exigir registro. Na dúvida, fale com um contador.</li><li>Use os dados dos candidatos só para aquela vaga.</li></ul>
       <h2>Para quem trabalha</h2><ul><li>Combine valor, horário, transporte e alimentação antes de ir.</li><li>Nunca pague para conseguir uma vaga. Avise alguém de confiança para onde você vai.</li></ul>
@@ -450,13 +450,13 @@ const telas = {
     cabecalho('Privacidade', 'Como o QuemPode usa seus dados.', '?p=privacidade');
     return [`<article class="leitura estreito"><h1>Privacidade</h1>${dono()}
       <h2>O que guardamos</h2><ul><li>E-mail, senha (guardada em código, ninguém consegue ler), nome, WhatsApp e, se for o caso, nome da empresa.</li><li>De quem cadastra empresa: CNPJ e os dados públicos dela na Receita (nome, atividade, endereço, telefone e e-mail).</li><li>Foto e descrição, se você quiser informar.</li><li>Sexo (se quiser dizer) e data de nascimento de quem quer trabalhar. Para quem anunciou, aparece só a idade.</li><li>Seus anúncios, candidaturas, mensagens e denúncias.</li><li>Quantos celulares têm o app, com um número sorteado que não mostra de quem é.</li></ul>
-      <h2>Para que usamos</h2><p>Para você entrar no site, publicar anúncios e se candidatar, e para evitar golpes. Não vendemos seus dados.</p>
-      <h2>Quem vê</h2><ul><li>O anúncio aprovado é público, inclusive no Google. O WhatsApp e o e-mail de quem anuncia não aparecem nele. O WhatsApp só aparece para quem foi contratado. A quantidade de candidatos aparece, mas não quem são.</li><li>Seu nome, foto, sexo, idade e descrição só aparecem para quem anunciou a vaga em que você se candidatou. Seu WhatsApp e e-mail só aparecem para essa pessoa se ela contratar você.</li><li>As mensagens só aparecem para as duas pessoas da conversa. Se uma delas denunciar, o responsável recebe uma cópia para conferir.</li><li>O responsável pelo site vê os anúncios, as denúncias e o contato de quem anunciou.</li><li>Da empresa cadastrada, aparecem nos anúncios só o nome e o selo. O responsável pelo app vê os outros dados para conferir. O CNPJ é enviado a serviços públicos de consulta (BrasilAPI, Minha Receita e CNPJ.ws).</li><li>Usamos empresas de tecnologia para hospedar o site, guardar os dados e enviar os códigos por e-mail. Elas podem usar servidores fora do Brasil.</li></ul>
+      <h2>Para que usamos</h2><p>Para você entrar no app, publicar anúncios e se candidatar, e para evitar golpes. Não vendemos seus dados.</p>
+      <h2>Quem vê</h2><ul><li>O anúncio aprovado é público, inclusive no Google. O WhatsApp e o e-mail de quem anuncia não aparecem nele. O WhatsApp só aparece para quem foi contratado. A quantidade de candidatos aparece, mas não quem são.</li><li>Seu nome, foto, sexo, idade e descrição só aparecem para quem anunciou a vaga em que você se candidatou. Seu WhatsApp e e-mail só aparecem para essa pessoa se ela contratar você.</li><li>As mensagens só aparecem para as duas pessoas da conversa. Se uma delas denunciar, o responsável recebe uma cópia para conferir.</li><li>O responsável pelo app vê os anúncios, as denúncias e o contato de quem anunciou.</li><li>Da empresa cadastrada, aparecem nos anúncios só o nome e o selo. O responsável pelo app vê os outros dados para conferir. O CNPJ é enviado a serviços públicos de consulta (BrasilAPI, Minha Receita e CNPJ.ws).</li><li>Usamos empresas de tecnologia para hospedar o app, guardar os dados e enviar os códigos por e-mail. Elas podem usar servidores fora do Brasil.</li></ul>
       <h2>Por quanto tempo</h2><p>Enquanto sua conta existir. Anúncios fora do ar são apagados depois de cerca de 6 meses, junto com as candidaturas e conversas. Retirar a candidatura também apaga a conversa. A cópia de uma conversa denunciada fica até o anúncio ser apagado.</p>
       <h2>Seus direitos</h2><p>No Perfil, você pode corrigir seus dados, apagar a foto ou excluir a conta na hora. Também pode pedir acesso ou tirar dúvidas pelo contato acima.</p><p class="fraco">Atualizado em 22 de dezembro de 2026.</p></article>`];
   },
 };
-const dono = () => `<p>Responsável: <b>${esc(C.responsavel || 'a definir antes de abrir o site')}</b>. Contato: <b>${esc(C.contato || 'a definir antes de abrir o site')}</b>.</p>`;
+const dono = () => `<p>Responsável: <b>${esc(C.responsavel || 'a definir antes de abrir o app')}</b>. Contato: <b>${esc(C.contato || 'a definir antes de abrir o app')}</b>.</p>`;
 
 // serviços da área escolhida na página inicial
 // serviços de uma área; em cada tipo de anúncio, só os que o responsável ligou no painel
@@ -672,7 +672,7 @@ const acoes = {
     await rpc('excluir_minha_conta'); await acoes.sair(); dizer('Conta excluída.');
   },
   async 'apagar-foto'() { certo(await sb.storage.from('fotos').remove([user.id + '/foto.jpg'])); await rpc('marcar_foto', { tem: false }); await carregarPerfil(); await abrir(); dizer('Foto apagada.'); },
-  async encerrar(id) { if (!await perguntar('Encerrar este anúncio?', 'Ele sai do site e não pode ser reaberto. Você continua vendo os candidatos.', 'Encerrar')) return; await rpc('encerrar_vaga', { qual: id }); await abrir(); dizer('Anúncio encerrado.'); },
+  async encerrar(id) { if (!await perguntar('Encerrar este anúncio?', 'Ele sai do app e não pode ser reaberto. Você continua vendo os candidatos.', 'Encerrar')) return; await rpc('encerrar_vaga', { qual: id }); await abrir(); dizer('Anúncio encerrado.'); },
   async contratar(id, b) {
     const { com, nome } = b.dataset;
     if (!await perguntar('Tem certeza que deseja contratar?', `${nome} recebe o aviso na hora e o WhatsApp fica liberado para vocês dois. O anúncio sai do ar quando todas as vagas dele forem preenchidas.`, 'Sim', null, 'Não')) return;
@@ -718,7 +718,7 @@ addEventListener('popstate', abrir);
 try {
   if (C.url) sb = window.supabase.createClient(C.url, C.chave);
   else if (LOCAL) ({ sb } = await import('../testes/nuvem-falsa.js'));
-  if (!sb) tela.innerHTML = '<p class="aviso">Site em preparação. Volte em breve.</p>';
+  if (!sb) tela.innerHTML = '<p class="aviso">App em preparação. Volte em breve.</p>';
   else { user = (await sb.auth.getSession()).data.session?.user || null; await carregarPerfil(); await abrir(); }
 } catch (e) { console.warn(e); tela.innerHTML = `<div class="vazio"><p>${esc(traduzir(e))}</p><a class="botao" href="${esc(location.href)}">Tentar de novo</a></div>`; }
 contarInstalacao();
