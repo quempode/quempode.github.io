@@ -54,7 +54,6 @@ fieldset{border:1px solid var(--line);border-radius:8px;margin:0;padding:8px 16p
 .pessoa{border-top:1px solid var(--line);padding-top:12px;margin-top:4px;display:grid;gap:4px}
 .secao{margin-top:32px}.secao>h2{margin-bottom:14px}
 .vazio{background:var(--card);border-radius:10px;padding:28px 20px;display:grid;gap:12px;justify-items:start}
-.numeros{display:flex;flex-wrap:wrap;gap:10px 32px;margin:14px 0 0}.numeros b{font:700 32px "Barlow Condensed","Arial Narrow",sans-serif}
 .leitura{background:var(--card);border-radius:10px;padding:24px;display:grid;gap:12px}.leitura ul{margin:0;padding-left:22px}.leitura h2{margin-top:10px}
 .aviso{padding:40px 0;text-align:center;color:var(--soft)}
 dialog{border:0;border-radius:12px;padding:24px;width:min(500px,calc(100vw - 32px));background:var(--card);color:var(--ink)}dialog::backdrop{background:#0009}

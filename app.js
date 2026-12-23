@@ -33,7 +33,13 @@ const certo = r => { if (r.error) throw r.error; return r.data; };
 const rpc = async (nome, args) => certo(await sb.rpc(nome, args));
 let pedidoInstalar = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; });
-addEventListener('appinstalled', () => { pedidoInstalar = null; });
+addEventListener('appinstalled', () => { pedidoInstalar = null; contarInstalacao(true); });
+// conta quantos celulares têm o app, com um número sorteado que não diz quem é a pessoa
+async function contarInstalacao(agora) {
+  const hoje = new Date().toDateString(); if (!sb || !(agora || instalado()) || localStorage.getItem('app-contado') === hoje) return;
+  let id = localStorage.getItem('app-numero'); if (!id) localStorage.setItem('app-numero', id = crypto.randomUUID());
+  try { await rpc('registrar_instalacao', { qual: id }); localStorage.setItem('app-contado', hoje); } catch (e) { console.warn(e); }
+}
 const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const ehIphone = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 const podeAvisar = () => LOCAL || ('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !!window.CONFIG?.chaveAvisos);
@@ -95,8 +101,7 @@ const ir = (href, troca) => { history[troca ? 'replaceState' : 'pushState'](null
 const ICONES = {
   inicio: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
   vagas: '<circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/>', anunciar: '<path d="M12 5v14M5 12h14"/>',
-  meus: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', perfil: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>',
-  admin: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>' };
+  meus: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', perfil: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>' };
 // ===== conversa =====
 let relogioConversa, novas = 0;
 const lerConversa = () => { const q = new URLSearchParams(location.search); return { qual: q.get('id'), com: q.get('com') || user.id }; };
@@ -124,7 +129,6 @@ setInterval(() => { if (document.visibilityState === 'visible') atualizarNovas()
 
 function menu(p) {
   const itens = [['', 'Início', 'inicio'], ['anunciar', 'Anunciar', 'anunciar'], ['meus', 'Meus', 'meus'], user ? ['perfil', 'Perfil', 'perfil'] : ['entrar', 'Entrar', 'perfil']];
-  if (perfil?.admin) itens.push(['admin', 'Conferir', 'admin']);
   $('#menu').innerHTML = itens.map(([k, n, i]) => `<a href="./${k && '?p=' + k}" ${k === p ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONES[i]}</svg>${n}${k === 'meus' ? etiqueta(novas) : ''}</a>`).join('');
 }
 function cabecalho(titulo, descricao, caminho = '', dados) {
@@ -307,17 +311,6 @@ const telas = {
       relogioConversa = setInterval(() => { if (document.visibilityState === 'visible') buscarMensagens().catch(e => console.warn(e)); }, 5000);
     }];
   },
-  async admin() {
-    cabecalho('Conferir anúncios', 'Painel do responsável.');
-    if (!perfil.admin) return [vazio('Esta página é só para o responsável pelo site.', './', 'Ver vagas')];
-    const d = await rpc('admin_painel');
-    const cartao = (v, extra, botoes) => `<article class="cartao">${resumo(v)}${v.detalhes ? `<p class="texto">${esc(v.detalhes)}</p>` : ''}<p class="fraco">Cadastro: ${esc(v.dono_nome)}, ${esc(fone(v.whatsapp))}</p>${extra}<div class="acoes">${botoes}<button class="claro perigo" data-acao="bloquear" data-id="${esc(v.dono)}" data-nome="${esc(v.dono_nome)}">Bloquear pessoa</button></div></article>`;
-    return [`<h1>Conferir anúncios</h1><p class="numeros"><span><b>${d.numeros.pessoas}</b> pessoas</span><span><b>${d.numeros.no_ar}</b> anúncios no ar</span><span><b>${d.numeros.candidaturas}</b> candidaturas</span></p>
-      <section class="secao"><h2>Esperando conferência</h2>${d.analise.length ? `<div class="grade">${d.analise.map(v => cartao(v, '', `<button data-acao="aprovar" data-id="${esc(v.id)}">Aprovar</button><button class="claro" data-acao="recusar" data-id="${esc(v.id)}">Recusar</button>`)).join('')}</div>` : vazio('Nenhum anúncio esperando.')}</section>
-      <section class="secao"><h2>Denúncias</h2>${d.denuncias.length ? `<div class="grade">${d.denuncias.map(v => cartao(v, `<p class="erro texto">Denúncia: ${esc(v.texto)}</p>`, `<button data-acao="recusar" data-id="${esc(v.id)}">Tirar do ar</button><button class="claro" data-acao="resolver" data-id="${esc(v.denuncia)}">Está tudo certo</button>`)).join('')}</div>` : vazio('Nenhuma denúncia aberta.')}</section>
-      ${d.conversas.length ? `<section class="secao"><h2>Conversas denunciadas</h2><div class="grade">${d.conversas.map(c => `<article class="cartao"><h3>${esc(c.titulo)}</h3><p class="erro texto">${esc(c.quem_nome)} denunciou ${esc(c.acusado_nome)}: ${esc(c.texto)}</p><details><summary>Ler a conversa (${plural(c.copia.length, 'mensagem', 'mensagens')})</summary>${c.copia.map(m => `<p class="texto"><b>${esc(m.nome)}</b>, ${horaMsg(m.quando)}<br>${esc(m.texto)}</p>`).join('')}</details><div class="acoes"><button data-acao="resolver-conversa" data-id="${esc(c.id)}">Está tudo certo</button><button class="claro perigo" data-acao="bloquear" data-id="${esc(c.acusado)}" data-nome="${esc(c.acusado_nome)}">Bloquear pessoa</button></div></article>`).join('')}</div></section>` : ''}
-      ${d.bloqueados.length ? `<section class="secao"><h2>Pessoas bloqueadas</h2><div class="grade">${d.bloqueados.map(p => `<article class="cartao"><h3>${esc(p.nome)}</h3><div class="acoes"><button class="claro" data-acao="desbloquear" data-id="${esc(p.id)}">Desbloquear</button></div></article>`).join('')}</div></section>` : ''}`];
-  },
   async regras() {
     cabecalho('Regras de uso', 'Regras de uso do QuemPode.', '?p=regras');
     return [`<article class="leitura estreito"><h1>Regras de uso</h1>${dono()}
@@ -330,7 +323,7 @@ const telas = {
   async privacidade() {
     cabecalho('Privacidade', 'Como o QuemPode usa seus dados.', '?p=privacidade');
     return [`<article class="leitura estreito"><h1>Privacidade</h1>${dono()}
-      <h2>O que guardamos</h2><ul><li>E-mail, senha (guardada em código, ninguém consegue ler), nome, WhatsApp e, se for o caso, nome da empresa.</li><li>Foto, descrição e currículo, se você quiser informar.</li><li>Seus anúncios, candidaturas, mensagens e denúncias.</li></ul>
+      <h2>O que guardamos</h2><ul><li>E-mail, senha (guardada em código, ninguém consegue ler), nome, WhatsApp e, se for o caso, nome da empresa.</li><li>Foto, descrição e currículo, se você quiser informar.</li><li>Seus anúncios, candidaturas, mensagens e denúncias.</li><li>Quantos celulares têm o app, com um número sorteado que não mostra de quem é.</li></ul>
       <h2>Para que usamos</h2><p>Para você entrar no site, publicar anúncios e se candidatar, e para evitar golpes. Não vendemos seus dados.</p>
       <h2>Quem vê</h2><ul><li>O anúncio aprovado é público, inclusive no Google. O WhatsApp e o e-mail de quem anuncia não aparecem nele. A quantidade de candidatos aparece, mas não quem são.</li><li>Seu nome, foto, WhatsApp, e-mail, descrição e currículo só aparecem para quem anunciou a vaga em que você se candidatou.</li><li>As mensagens só aparecem para as duas pessoas da conversa. Se uma delas denunciar, o responsável recebe uma cópia para conferir.</li><li>O responsável pelo site vê os anúncios, as denúncias e o contato de quem anunciou.</li><li>Usamos empresas de tecnologia para hospedar o site, guardar os dados e enviar os códigos por e-mail. Elas podem usar servidores fora do Brasil.</li></ul>
       <h2>Por quanto tempo</h2><p>Enquanto sua conta existir. Anúncios fora do ar são apagados depois de cerca de 6 meses, junto com as candidaturas e conversas. Retirar a candidatura também apaga a conversa. A cópia de uma conversa denunciada fica até o anúncio ser apagado.</p>
@@ -375,7 +368,7 @@ async function abrir() {
   const n = ++vez, q = new URLSearchParams(location.search), id = q.get('vaga') || q.get('id');
   let p = q.get('vaga') ? 'vaga' : q.get('p') || 'inicio';
   if (!Object.hasOwn(telas, p)) p = 'inicio';
-  const fechada = ['perfil', 'anunciar', 'meus', 'admin', 'senha', 'pronto', 'conversa'].includes(p);
+  const fechada = ['perfil', 'anunciar', 'meus', 'senha', 'pronto', 'conversa'].includes(p);
   if (!['entrar', 'perfil', 'senha', 'pronto'].includes(p)) sessionStorage.removeItem('motivo');
   // entrou com o código, mas ainda não criou a senha
   if (fechada && user && !temSenha() && p !== 'senha') { if (p !== 'perfil') sessionStorage.setItem('volta', location.search); return ir('./?p=senha', true); }
@@ -508,12 +501,6 @@ const acoes = {
     const r = await perguntar('Denunciar conversa', 'O responsável pelo app vai poder ler esta conversa. A outra pessoa não fica sabendo.', 'Enviar denúncia', { nome: 'O que aconteceu?', precisa: true });
     if (r) { await rpc('denunciar_conversa', { ...lerConversa(), texto: r.texto }); dizer('Denúncia enviada. Obrigado por avisar.'); }
   },
-  async 'resolver-conversa'(id) { await rpc('admin_conversa_resolvida', { qual: id }); await abrir(); dizer('Denúncia resolvida.'); },
-  async aprovar(id) { await rpc('admin_decidir', { qual: id, aprovar: true }); sb.functions?.invoke('avisar-vaga', { body: { vaga: id } }).catch(() => { }); await abrir(); dizer('Anúncio no ar.'); },
-  async recusar(id) { const r = await perguntar('Recusar ou tirar do ar', 'A pessoa vai ver o motivo e pode corrigir.', 'Confirmar', { nome: 'Motivo', precisa: true }); if (r) { await rpc('admin_decidir', { qual: id, aprovar: false, texto: r.texto }); await abrir(); dizer('Anúncio recusado.'); } },
-  async resolver(id) { await rpc('admin_denuncia_resolvida', { qual: id }); await abrir(); dizer('Denúncia resolvida.'); },
-  async bloquear(id, b) { if (!await perguntar(`Bloquear ${b.dataset.nome}?`, 'Os anúncios somem do site e a pessoa não consegue mais usar a conta.', 'Bloquear')) return; await rpc('admin_bloquear', { pessoa: id, bloquear: true }); await abrir(); dizer('Pessoa bloqueada.'); },
-  async desbloquear(id) { await rpc('admin_bloquear', { pessoa: id, bloquear: false }); await abrir(); dizer('Pessoa desbloqueada.'); },
 };
 document.addEventListener('click', async e => {
   if (e.target.closest('nav a[href*="p=entrar"]')) { sessionStorage.removeItem('motivo'); sessionStorage.removeItem('volta'); }
@@ -542,4 +529,5 @@ try {
   if (!sb) tela.innerHTML = '<p class="aviso">Site em preparação. Volte em breve.</p>';
   else { user = (await sb.auth.getSession()).data.session?.user || null; await carregarPerfil(); await abrir(); }
 } catch (e) { console.warn(e); tela.innerHTML = `<div class="vazio"><p>${esc(traduzir(e))}</p><a class="botao" href="${esc(location.href)}">Tentar de novo</a></div>`; }
+contarInstalacao();
 if (!LOCAL && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
