@@ -120,6 +120,7 @@ const pagar = v => {
   return `<div class="pagar"><b>Anúncio aceito! Falta só o pagamento</b><p class="valor-pix">${dinheiro(p.falta)}</p><p>Copie o código e cole no app do seu banco, em Pix Copia e Cola. Quem recebe: <b>${esc(p.nome)}</b>.</p>
     <button type="button" data-acao="copiar-pix" data-id="${esc(codigoPix(p))}">Copiar código Pix</button><details><summary>Ver o código</summary><p class="codigo-pix">${esc(codigoPix(p))}</p></details><button type="button" class="claro" data-acao="ja-paguei" data-id="${esc(v.id)}">Já paguei</button></div>`;
 };
+const avisarPainel = () => { sb.functions?.invoke('avisar-vaga', { body: { painel: true } }).catch(() => { }); }; // o responsável fica sabendo na hora
 function perguntar(titulo, texto, botao, campo, nao = 'Voltar') {
   const d = $('#dlg'); $('#dlg-t').textContent = titulo; $('#dlg-p').textContent = texto; $('#dlg-ok').textContent = botao; $('#dlg .claro').textContent = nao; $('#dlg .claro').hidden = !nao;
   $('#dlg-l').hidden = !campo; $('#dlg-l span').textContent = campo?.nome || ''; $('#dlg-c').value = ''; $('#dlg-c').required = !!campo?.precisa;
@@ -618,7 +619,7 @@ const envios = {
     const v = i => $('#v-' + i), forma = f.forma.value, d = forma === 'diaria', rapido = forma === 'rapido', plano = marcado('plano') || '1', servico = marcado('servico');
     if (v('detalhes').value.trim().length < MINIMO) { v('detalhes').focus(); return dizer('Escreva o que você precisa. Pode ser curto.'); }
     await rpc('salvar_vaga', { p: { id: f.dataset.id, forma, titulo: rapido && servico !== 'Outro' ? servico : v('titulo').value, tipo: marcado('tipo'), servico, horario: forma === 'emprego' ? v('horario').value : '', quem: v('quem').value, lugar: v('lugar').value, inicio: d ? v('inicio').value : '', dias: d ? v('dias').value : '', cobranca: marcado('cobranca'), valor: v('valor').value, pessoas: v('pessoas').value, almoco: v('almoco').checked, transporte: v('transporte').checked, detalhes: v('detalhes').value, semanas: parseInt(plano), urgente: plano.endsWith('u') } });
-    await ir('./?p=meus');
+    avisarPainel(); await ir('./?p=meus');
     await perguntar('Seu anúncio foi para a análise', 'Ele será liberado dentro de 15 a 30 minutos. ' + (GRATIS ? '' : 'Depois de aceito, falta só o pagamento por Pix para ir ao ar. ') + 'Acompanhe em "Meus".', 'Entendi', null, null);
   },
   async 'f-cnpj'() {
@@ -628,7 +629,7 @@ const envios = {
   },
   async 'f-empresa'(f) {
     const nova = !!achada; await rpc('salvar_empresa', { p: { cnpj: f.dataset.id, nome: $('#n-nome').value, telefone: $('#n-tel').value, email: $('#n-email').value } });
-    achada = null; await abrir(); dizer(nova ? 'Empresa cadastrada. Agora a gente confere os dados.' : 'Dados da empresa salvos.');
+    avisarPainel(); achada = null; await abrir(); dizer(nova ? 'Empresa cadastrada. Agora a gente confere os dados.' : 'Dados da empresa salvos.');
   },
   async 'f-mensagem'() {
     const c = $('#m-texto'), texto = c.value.trim(); if (!texto) return;
@@ -681,7 +682,7 @@ const acoes = {
   async 'outro-cnpj'() { achada = null; await abrir(); },
   async 'excluir-empresa'() { if (!await perguntar('Excluir a empresa?', 'Os dados dela são apagados e o selo some dos anúncios. Seus anúncios continuam.', 'Excluir')) return; await rpc('excluir_empresa'); await abrir(); dizer('Empresa excluída.'); },
   async 'copiar-pix'(t) { try { await navigator.clipboard.writeText(t); dizer('Código copiado. Cole no app do seu banco.'); } catch { dizer('Não consegui copiar. Toque em "Ver o código", segure o texto e copie.'); } },
-  async 'ja-paguei'(id) { if (!await perguntar('Você já fez o Pix?', 'A gente confere e coloca o anúncio no ar.', 'Sim, já paguei', null, 'Ainda não')) return; await rpc('ja_paguei', { qual: id }); await abrir(); dizer('Certo! Vamos conferir seu pagamento.'); },
+  async 'ja-paguei'(id) { if (!await perguntar('Você já fez o Pix?', 'A gente confere e coloca o anúncio no ar.', 'Sim, já paguei', null, 'Ainda não')) return; await rpc('ja_paguei', { qual: id }); avisarPainel(); await abrir(); dizer('Certo! Vamos conferir seu pagamento.'); },
   async desistir(id) { if (!await perguntar('Retirar candidatura?', 'Quem anunciou deixa de ver seus dados. A conversa também é apagada.', 'Retirar')) return; await rpc('desistir', { qual: id }); minhas.delete(id); await abrir(); dizer('Candidatura retirada.'); },
   async denunciar(id) {
     if (!perfil) return pedirEntrada('denunciar');
