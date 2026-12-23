@@ -30,7 +30,7 @@ main{width:100%;max-width:1240px;margin:0 auto;padding:28px 16px 48px;flex:1}
 .busca-grande button{border-radius:999px;padding:10px 22px;font-size:19px;font-weight:800;gap:6px;background:linear-gradient(#ffcf3d,#f5a700)}
 .linha,.acoes{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .topo{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:end;margin-bottom:18px}
-.filtros{margin-bottom:18px}.filtros input{flex:2 1 230px}.filtros select{flex:1 1 170px}
+.filtros{margin-bottom:18px}.abas{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px;scrollbar-width:thin}.abas button{flex:none;min-height:44px;padding:8px 16px}.abas [aria-pressed=true]{background:var(--sun);color:#10183a;border-color:var(--sun)}.filtros input{flex:2 1 230px}.filtros select{flex:1 1 170px}
 input,select,textarea{font:inherit;width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
 input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:22px;flex:none;margin:2px 0 0;accent-color:#0b1f5e}
 label{display:block;font-weight:600}label>input,label>select,label>textarea{margin-top:4px;font-weight:400}
