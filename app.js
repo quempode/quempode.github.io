@@ -2,7 +2,7 @@
 const C = window.CONFIG, $ = s => document.querySelector(s), tela = $('#tela');
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const MINIMO = 10; // letras na descrição do anúncio (o banco confere também)
-let areas = [], areaVista = ''; // áreas e serviços vêm do banco: o responsável muda pelo painel
+let areas = [], areaVista = '', servicoVisto = '', formaVista = ''; // áreas e serviços vêm do banco: o responsável muda pelo painel
 const carregarAreas = async () => { areas = await rpc('areas'); };
 // tabela de preços: semanas → [normal, urgente]. GRATIS = true enquanto durar o lançamento.
 const PRECOS = { 1: [5, 10], 2: [7.5, 15], 3: [10, 20] }, GRATIS = true;
@@ -188,6 +188,10 @@ const vazio = (t, link, nome) => `<div class="vazio"><p>${t}</p>${link ? `<a cla
 const PAPEIS = { trabalhar: ['💪', 'Quero trabalhar', 'Ver serviços e me candidatar'], contratar: ['🤝', 'Quero contratar', 'Anunciar e achar quem faça'], ambos: ['🔄', 'Os dois', 'Trabalhar e também contratar'] };
 const DESENHOS = { 'Limpeza': '🧹', 'Babá e cuidados': '👶', 'Construção': '🧱', 'Comércio': '🛒', 'Área rural': '🐄', 'Outros': '✨' };
 const desenho = a => DESENHOS[a] || '🔧';
+// escolha com botões do próprio app, no lugar das listas do celular
+const opcao = (nome, valor, ligado, dentro, mais = 'type="radio" required') => `<label class="toque"><input name="${nome}" value="${esc(valor)}" ${mais} ${ligado ? 'checked' : ''}><span>${dentro}</span></label>`;
+const marcado = nome => $(`#f-vaga [name=${nome}]:checked`)?.value || '';
+const figura = a => `<i aria-hidden="true">${desenho(a)}</i><b>${esc(a)}</b>`;
 // exemplo de descrição para cada área
 const EXEMPLOS = {
   'Construção': 'Ex.: Trocar a fiação de 3 quartos e colocar 8 tomadas. A casa é de alvenaria e o material já está comprado. Das 7h às 17h. Precisa levar as ferramentas.',
@@ -265,12 +269,14 @@ const telas = {
   async inicio() {
     cabecalho('QuemPode: empregos e diárias em Costa Marques, RO', 'QuemPode: empregos e diárias em Costa Marques, Rondônia: limpeza, babá, construção, comércio e roça. Candidate-se de graça.');
     [vagas] = await Promise.all([rpc('vagas_abertas'), carregarAreas(), carregarProprios()]);
-    if (!areas.some(a => a.area === areaVista)) areaVista = '';
+    if (!areas.some(a => a.area === areaVista)) areaVista = servicoVisto = '';
     return [`<div class="hero"><div class="hero-texto"><h1>Encontre quem faz ou quem precisa</h1><p>Limpeza, babá, obra, comércio e roça. Quem quer trabalhar se candidata <b class="risco">de graça.</b></p>
       <form id="f-busca" class="busca-grande" role="search"><label class="campo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg><input id="busca" type="search" placeholder="O que você precisa?" aria-label="O que você precisa?"></label><span class="cidade"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>Costa Marques, RO</span><button>Buscar<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></form></div><img src="rua.svg?v=3" alt=""></div>
-      <div class="topo"><h2>Serviços abertos</h2><p class="fraco" id="conta" aria-live="polite"></p></div>
-      <div class="abas" role="group" aria-label="Área do serviço">${['', ...areas.map(a => a.area)].map(a => `<button type="button" class="claro" data-acao="area" data-id="${esc(a)}" aria-pressed="${a === areaVista}">${a ? `<span aria-hidden="true">${desenho(a)}</span> ${esc(a)}` : 'Todos'}</button>`).join('')}</div>
-      <div class="linha filtros"><select id="f-servico" aria-label="Serviço"></select><select id="f-forma" aria-label="Serviço ou emprego"><option value="">Serviços e empregos</option><option value="diaria">Só serviços e diárias</option><option value="emprego">Só empregos</option></select></div>
+      <section class="filtros" aria-label="Escolher os anúncios"><h2>O que você procura?</h2>
+        <div class="segmento" role="group" aria-label="Tipo de anúncio">${[['', 'Tudo'], ['diaria', 'Diárias'], ['emprego', 'Empregos']].map(([k, t]) => `<button type="button" data-acao="forma" data-id="${k}" aria-pressed="${k === formaVista}">${t}</button>`).join('')}</div>
+        <div class="tijolos" role="group" aria-label="Área do serviço">${areas.map(({ area: a }) => `<button type="button" data-acao="area" data-id="${esc(a)}" aria-pressed="${a === areaVista}">${figura(a)}</button>`).join('')}</div>
+        <div class="abas" id="f-servicos" role="group" aria-label="Serviço"></div></section>
+      <div class="topo"><h2 id="titulo-lista"></h2><p class="fraco" id="conta" aria-live="polite"></p><button type="button" class="link" id="limpar" data-acao="limpar-filtros">Limpar filtros</button></div>
       <div class="grade" id="lista"></div>`, () => { listarServicos(); filtrar(); }];
   },
   async vaga(id) {
@@ -349,28 +355,28 @@ const telas = {
     if (id) { v = (await rpc('minhas_vagas')).find(x => x.id === id); if (!v) return [vazio('Anúncio não encontrado.', './?p=meus', 'Ver meus anúncios')]; }
     const inicio = v.inicio && v.inicio >= hoje() ? v.inicio : '';
     return [`<form id="f-vaga" class="form estreito" data-id="${esc(id || '')}"><h1 class="todo">${id ? 'Editar anúncio' : 'Anunciar um serviço'}</h1>
-      <fieldset class="todo"><legend>O que você oferece?</legend><label class="marcar"><input type="radio" name="forma" value="diaria" ${v.forma === 'diaria' ? 'checked' : ''}>Serviço ou diária</label><label class="marcar"><input type="radio" name="forma" value="emprego" ${v.forma === 'emprego' ? 'checked' : ''}>Vaga de emprego</label></fieldset>
-      <label>Área<select id="v-tipo" required><option value="">Escolha a área</option>${[...new Set([...areas.map(a => a.area), ...(v.tipo ? [v.tipo] : [])])].map(t => `<option value="${esc(t)}" ${t === v.tipo ? 'selected' : ''}>${desenho(t)} ${esc(t)}</option>`).join('')}</select></label>
-      <label>Serviço<select id="v-servico" required data-atual="${esc(id ? v.servico || 'Outro' : '')}"></select></label>
+      <fieldset class="todo grupo"><legend>O que você vai anunciar?</legend><div class="dupla">${opcao('forma', 'diaria', v.forma === 'diaria', '<i aria-hidden="true">🗓️</i><b>Serviço ou diária</b><small>Por dia, por hora ou pelo serviço</small>')}${opcao('forma', 'emprego', v.forma === 'emprego', '<i aria-hidden="true">💼</i><b>Vaga de emprego</b><small>Trabalho fixo, todo mês</small>')}</div></fieldset>
+      <fieldset class="todo grupo"><legend>Qual é a área?</legend><div class="tijolos">${[...new Set([...areas.map(a => a.area), ...(v.tipo ? [v.tipo] : [])])].map(t => opcao('tipo', t, t === v.tipo, figura(t))).join('')}</div></fieldset>
+      <fieldset class="todo grupo" id="v-servicos" data-atual="${esc(id ? v.servico || 'Outro' : '')}" hidden><legend>Qual serviço?</legend><div class="fichas"></div></fieldset>
       <label class="todo">Título do anúncio<input id="v-titulo" required minlength="3" maxlength="60" placeholder="Ex.: Eletricista para trocar a fiação da casa" value="${esc(v.titulo)}"></label>
       <label>Seu nome ou da empresa<input id="v-quem" required minlength="2" maxlength="60" value="${esc(v.quem)}"></label>
       <label>Bairro ou região<input id="v-lugar" required minlength="2" maxlength="80" placeholder="Ex.: Centro, ou zona rural a 15 km" value="${esc(v.lugar)}"></label>
       <label class="so-diaria">Data de início (se já souber)<input id="v-inicio" type="date" min="${hoje()}" value="${inicio}"></label>
       <label class="so-diaria">Quantos dias (se já souber)<input id="v-dias" type="number" min="1" max="60" inputmode="numeric" value="${esc(v.dias)}"></label>
-      <label>Como vai pagar?<select id="v-cobranca" data-atual="${esc(v.cobranca || '')}"></select></label>
+      <fieldset class="todo grupo" id="v-cobrancas" data-atual="${esc(v.cobranca || '')}"><legend>Como vai pagar?</legend><div class="fichas"></div></fieldset>
       <label id="v-valor-l">Valor (R$)<input id="v-valor" type="number" min="1" max="50000" step="0.01" inputmode="decimal" value="${esc(v.valor)}"></label>
       <label>Quantas pessoas<input id="v-pessoas" type="number" min="1" max="100" required inputmode="numeric" value="${esc(v.pessoas)}"></label>
-      <fieldset class="todo"><legend>O que está incluído</legend><label class="marcar"><input id="v-almoco" type="checkbox" ${v.almoco ? 'checked' : ''}>Almoço</label><label class="marcar"><input id="v-transporte" type="checkbox" ${v.transporte ? 'checked' : ''}>Transporte</label></fieldset>
+      <fieldset class="todo grupo"><legend>O que está incluído? <small>Se tiver</small></legend><div class="fichas">${opcao('almoco', '1', v.almoco, '🍽️ Almoço', 'type="checkbox" id="v-almoco"')}${opcao('transporte', '1', v.transporte, '🚗 Transporte', 'type="checkbox" id="v-transporte"')}</div></fieldset>
       <label class="todo">O que precisa ser feito?<small>Pode ser curto, como "arrumar a fiação da cozinha". Se for um trabalho maior, conte também o tamanho, o horário e o que a pessoa precisa levar. Não coloque telefone nem endereço completo: todo mundo vê.</small><textarea id="v-detalhes" rows="5" required maxlength="1500" aria-describedby="v-falta">${esc(v.detalhes)}</textarea></label><p class="todo fraco" id="v-falta"></p>
-      <fieldset class="todo"><legend>Tempo no ar</legend>${GRATIS ? '<p class="bom">Grátis no lançamento. Os preços abaixo valem depois, e avisamos antes de cobrar.</p>' : ''}
-        <div class="planos">${[['Normal', false], ['Urgente, no topo da lista', true]].map(([n, u]) => `<div><h3>${n}</h3>${[1, 2, 3].map(s => `<label class="marcar"><input type="radio" name="plano" value="${s}${u ? 'u' : ''}" ${v.semanas === s && !!v.urgente === u ? 'checked' : ''}><span>${plural(s, 'semana', 'semanas')}: <b>${dinheiro(PRECOS[s][+u])}</b></span></label>`).join('')}</div>`).join('')}</div><p class="fraco" id="v-dica" aria-live="polite"></p></fieldset>
+      <fieldset class="todo grupo"><legend>Quanto tempo no ar?</legend>${GRATIS ? '<p class="bom">Grátis no lançamento. Os preços abaixo valem depois, e avisamos antes de cobrar.</p>' : ''}
+        <div class="planos">${[['Normal', false], ['Urgente, no topo da lista', true]].map(([n, u]) => `<div><h3>${n}</h3><div class="trio">${[1, 2, 3].map(s => opcao('plano', s + (u ? 'u' : ''), v.semanas === s && !!v.urgente === u, `<b>${plural(s, 'semana', 'semanas')}</b><small>${dinheiro(PRECOS[s][+u])}</small>`)).join('')}</div></div>`).join('')}</div><p class="fraco" id="v-dica" aria-live="polite"></p></fieldset>
       <label class="marcar todo"><input id="v-ok" type="checkbox" required>A vaga é para maiores de 18 anos, é real e vou cumprir a lei na contratação.</label>
       <div class="todo largo-p"><p class="fraco">${GRATIS ? 'Você não paga nada agora. ' : ''}O anúncio passa por uma conferência antes de aparecer.</p><div><button>${id ? 'Salvar e enviar para conferência' : 'Enviar anúncio'}</button></div></div></form>`, () => { ajustarForma(); ajustarArea(); contarLetras(); }];
   },
   async meus() {
     cabecalho('Meus anúncios e candidaturas', 'Seus anúncios e candidaturas.');
     const [an, ca] = await Promise.all([rpc('minhas_vagas'), rpc('minhas_candidaturas')]);
-    const estado = v => v.estado === 'analise' ? '<p class="fraco">Em conferência. Logo aparece no site.</p>' : v.estado === 'recusada' ? `<p class="erro">Não aprovado${v.motivo ? ': ' + esc(v.motivo) : ''}. Edite para enviar de novo.</p>` : v.no_ar ? `<p class="bom">No ar${v.inicio ? '' : ' até ' + new Date(v.ate).toLocaleDateString('pt-BR')}</p>` : v.estado === 'encerrada' ? `<p class="${contratados(v) ? 'bom' : 'fraco'}">${contratados(v) ? 'Contratação fechada. O anúncio saiu do ar.' : 'Encerrado'}</p>` : '<p class="fraco">Fora do ar: a data ou o prazo acabou. Edite para anunciar de novo.</p>';
+    const estado = v => v.estado === 'analise' ? '<p class="fraco">Em conferência. Logo aparece no app.</p>' : v.estado === 'recusada' ? `<p class="erro">Não aprovado${v.motivo ? ': ' + esc(v.motivo) : ''}. Edite para enviar de novo.</p>` : v.no_ar ? `<p class="bom">No ar${v.inicio ? '' : ' até ' + new Date(v.ate).toLocaleDateString('pt-BR')}</p>` : v.estado === 'encerrada' ? `<p class="${contratados(v) ? 'bom' : 'fraco'}">${contratados(v) ? 'Contratação fechada. O anúncio saiu do ar.' : 'Encerrado'}</p>` : '<p class="fraco">Fora do ar: a data ou o prazo acabou. Edite para anunciar de novo.</p>';
     const contratados = v => v.candidatos.filter(c => c.contratado).length, podeContratar = v => ['aberta', 'encerrada'].includes(v.estado) && contratados(v) < v.pessoas;
     const pessoa = (c, v) => `<div class="pessoa"><div class="ficha">${avatar(c.id, c.empresa || c.nome, c.foto)}<div><h4>${esc(c.empresa || c.nome)}</h4><p class="fraco">${c.empresa ? `Empresa. Responsável: ${esc(c.nome)}` : sexoIdade(c.sexo, c.idade) || 'Pessoa física'}</p>${c.contratado ? '<p class="bom">Contratado</p>' : ''}</div></div>${c.mensagem ? `<p class="recado texto">${esc(c.mensagem)}</p>` : ''}${c.sobre ? `<p class="texto">${esc(c.sobre)}</p>` : ''}${c.whatsapp ? `<p class="fraco">${esc(fone(c.whatsapp))}${c.email ? `<br>${esc(c.email)}` : ''}</p>` : ''}<div class="acoes">${botaoConversa(v.id, c.id, c.novas, true)}${c.contratado ? botaoZap(c.whatsapp, c.nome, v.titulo) : podeContratar(v) ? botaoContratar(v.id, c.id, c.empresa || c.nome) : ''}</div></div>`;
     const A = `<section class="secao"><h2>Meus anúncios</h2>${an.length ? `<div class="grade">${an.map(v => `<article class="cartao"><h3>${esc(v.titulo)}</h3>${estado(v)}<p>${esc(v.lugar)}. ${quando(v)}.</p><p><b>${plural(v.candidatos.length, 'candidato', 'candidatos')}${v.pessoas > 1 && contratados(v) ? `, ${contratados(v)} de ${v.pessoas} contratados` : ''}</b></p>${v.candidatos.map(c => pessoa(c, v)).join('')}${v.estado === 'encerrada' ? '' : `<div class="acoes">${v.no_ar ? compartilhar(v) : ''}<a class="botao claro" href="./?p=anunciar&id=${esc(v.id)}">Editar</a><button class="claro" data-acao="encerrar" data-id="${esc(v.id)}">Encerrar</button></div>`}</article>`).join('')}</div>` : vazio('Você ainda não anunciou nenhum serviço.', './?p=anunciar', 'Anunciar um serviço')}</section>`;
@@ -411,19 +417,20 @@ const dono = () => `<p>Responsável: <b>${esc(C.responsavel || 'a definir antes 
 
 // serviços da área escolhida na página inicial
 function listarServicos() {
-  const s = areas.find(a => a.area === areaVista)?.servicos || [], c = $('#f-servico');
-  c.hidden = !areaVista; c.innerHTML = '<option value="">Todos os serviços</option>' + s.map(x => `<option>${esc(x)}</option>`).join('');
+  const s = areas.find(a => a.area === areaVista)?.servicos || [], c = $('#f-servicos');
+  c.hidden = !s.length; c.innerHTML = ['', ...s].map(x => `<button type="button" class="claro" data-acao="servico" data-id="${esc(x)}" aria-pressed="${x === servicoVisto}">${x ? esc(x) : 'Todos'}</button>`).join('');
 }
+function apertar(acao, valor) { document.querySelectorAll(`.filtros [data-acao=${acao}]`).forEach(b => b.setAttribute('aria-pressed', b.dataset.id === valor)); }
 // anúncio: a área escolhida define os serviços e o exemplo de descrição
 function ajustarArea() {
-  const a = $('#v-tipo').value, c = $('#v-servico'), atual = c.value || c.dataset.atual, s = areas.find(x => x.area === a)?.servicos || [];
-  const lista = [...new Set([...s, ...(c.dataset.atual && c.dataset.atual !== 'Outro' && !c.options.length ? [c.dataset.atual] : [])])];
-  c.disabled = !a; c.innerHTML = `<option value="">${a ? 'Escolha o serviço' : 'Escolha a área primeiro'}</option>` + (a ? [...lista, 'Outro'].map(x => `<option ${x === atual ? 'selected' : ''}>${esc(x)}</option>`).join('') : '');
+  const a = marcado('tipo'), c = $('#v-servicos'), atual = c.dataset.atual, s = areas.find(x => x.area === a)?.servicos || [];
+  c.hidden = !a; // o serviço antigo do anúncio continua na lista, mesmo se saiu do painel
+  c.querySelector('.fichas').innerHTML = a ? [...new Set([...s, ...(atual ? [atual] : []), 'Outro'])].map(x => opcao('servico', x, x === atual, esc(x))).join('') : '';
   $('#v-detalhes').placeholder = EXEMPLOS[a] || EXEMPLO;
 }
 // o serviço escolhido vira o título, se a pessoa ainda não escreveu outro
 function sugerirTitulo() {
-  const s = $('#v-servico').value, t = $('#v-titulo');
+  const s = marcado('servico'), t = $('#v-titulo');
   if (!t.value.trim() || t.value === t.dataset.sugerido) t.value = t.dataset.sugerido = s === 'Outro' ? '' : s;
 }
 function contarLetras() {
@@ -431,10 +438,11 @@ function contarLetras() {
   $('#v-falta').textContent = !n || n >= MINIMO ? '' : 'Escreva mais um pouquinho.';
 }
 function filtrar() {
-  const q = sem($('#busca').value.trim()), t = areaVista, s = $('#f-servico').value, f = $('#f-forma').value;
+  const q = sem($('#busca').value.trim()), t = areaVista, s = servicoVisto, f = formaVista;
   const r = vagas.filter(v => (!t || v.tipo === t) && (!s || v.servico === s) && (!f || v.forma === f) && sem([v.titulo, v.tipo, v.servico || '', v.lugar, v.detalhes, v.quem].join(' ')).includes(q));
+  $('#titulo-lista').textContent = s || t || (f === 'emprego' ? 'Empregos abertos' : f ? 'Diárias abertas' : 'Anúncios abertos'); $('#limpar').hidden = !(q || t || f);
   $('#conta').textContent = plural(r.length, 'anúncio', 'anúncios');
-  $('#lista').innerHTML = r.map(v => `<article class="cartao">${resumo(v)}<div class="acoes"><a class="botao" href="./?vaga=${esc(v.id)}">${proprios.has(v.id) ? 'Ver meu anúncio' : 'Ver e se candidatar'}</a></div></article>`).join('') || (vagas.length ? vazio('Nenhum serviço encontrado. Tente outra palavra ou área.') : vazio('Ainda não há serviços abertos. Precisa de alguém? Anuncie de graça.', './?p=anunciar', 'Anunciar um serviço'));
+  $('#lista').innerHTML = r.map(v => `<article class="cartao">${resumo(v)}<div class="acoes"><a class="botao" href="./?vaga=${esc(v.id)}">${proprios.has(v.id) ? 'Ver meu anúncio' : 'Ver e se candidatar'}</a></div></article>`).join('') || (vagas.length ? vazio('Nada por aqui ainda. Tente outra área ou limpe os filtros.') : vazio('Ainda não há serviços abertos. Precisa de alguém? Anuncie de graça.', './?p=anunciar', 'Anunciar um serviço'));
 }
 // mostra só os campos da escolha: quem só contrata não vê os de trabalho
 function ajustarPerfil() {
@@ -445,13 +453,14 @@ function ajustarPerfil() {
   f.querySelectorAll('.p-empresa').forEach(x => { x.required = !(x.disabled = !pj); });
 }
 function ajustarValor() { // a combinar não pede valor
-  const x = $('#v-cobranca').value === 'combinar', i = $('#v-valor'); $('#v-valor-l').hidden = i.disabled = x; i.required = !x; if (x) i.value = '';
+  const x = marcado('cobranca') === 'combinar', i = $('#v-valor'); $('#v-valor-l').hidden = i.disabled = x; i.required = !x; if (x) i.value = '';
 }
 function ajustarForma() {
-  const d = $('#f-vaga [name=forma]:checked').value === 'diaria';
+  const d = marcado('forma') === 'diaria';
   document.querySelectorAll('.so-diaria').forEach(l => { l.hidden = !d; l.querySelector('input').disabled = !d; });
-  const c = $('#v-cobranca'), atual = c.value || c.dataset.atual, op = d ? { combinar: 'A combinar', servico: 'Pelo serviço todo', hora: 'Por hora', dia: 'Por dia' } : { combinar: 'A combinar', mes: 'Por mês', hora: 'Por hora' };
-  c.innerHTML = Object.entries(op).map(([k, t]) => `<option value="${k}" ${k === atual ? 'selected' : ''}>${t}</option>`).join('');
+  const c = $('#v-cobrancas'), antes = marcado('cobranca') || c.dataset.atual, op = d ? { combinar: 'A combinar', servico: 'Pelo serviço todo', hora: 'Por hora', dia: 'Por dia' } : { combinar: 'A combinar', mes: 'Por mês', hora: 'Por hora' };
+  const atual = op[antes] ? antes : 'combinar';
+  c.querySelector('.fichas').innerHTML = Object.entries(op).map(([k, t]) => opcao('cobranca', k, k === atual, t)).join('');
   ajustarValor();
   dica();
 }
@@ -549,8 +558,8 @@ const envios = {
   async 'f-vaga'(f) {
     const v = i => $('#v-' + i), forma = f.forma.value, d = forma === 'diaria';
     if (v('detalhes').value.trim().length < MINIMO) { v('detalhes').focus(); return dizer('Escreva o que precisa ser feito. Pode ser curto.'); }
-    await rpc('salvar_vaga', { p: { id: f.dataset.id, forma, titulo: v('titulo').value, tipo: v('tipo').value, servico: v('servico').value, quem: v('quem').value, lugar: v('lugar').value, inicio: d ? v('inicio').value : '', dias: d ? v('dias').value : '', cobranca: v('cobranca').value, valor: v('valor').value, pessoas: v('pessoas').value, almoco: v('almoco').checked, transporte: v('transporte').checked, detalhes: v('detalhes').value, semanas: parseInt(f.plano.value), urgente: f.plano.value.endsWith('u') } });
-    await ir('./?p=meus'); dizer('Anúncio enviado. Ele aparece no site depois da conferência.');
+    await rpc('salvar_vaga', { p: { id: f.dataset.id, forma, titulo: v('titulo').value, tipo: marcado('tipo'), servico: marcado('servico'), quem: v('quem').value, lugar: v('lugar').value, inicio: d ? v('inicio').value : '', dias: d ? v('dias').value : '', cobranca: marcado('cobranca'), valor: v('valor').value, pessoas: v('pessoas').value, almoco: v('almoco').checked, transporte: v('transporte').checked, detalhes: v('detalhes').value, semanas: parseInt(f.plano.value), urgente: f.plano.value.endsWith('u') } });
+    await ir('./?p=meus'); dizer('Anúncio enviado. Ele aparece no app depois da conferência.');
   },
   async 'f-mensagem'() {
     const c = $('#m-texto'), texto = c.value.trim(); if (!texto) return;
@@ -574,7 +583,10 @@ document.addEventListener('submit', async e => {
 // ===== botões =====
 const acoes = {
   recarregar: () => abrir(),
-  area(a) { areaVista = a; document.querySelectorAll('.abas button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === a)); listarServicos(); filtrar(); },
+  area(a) { areaVista = a === areaVista ? '' : a; servicoVisto = ''; apertar('area', areaVista); listarServicos(); filtrar(); }, // tocar de novo desmarca
+  servico(s) { servicoVisto = s; apertar('servico', s); filtrar(); },
+  forma(f) { formaVista = f; apertar('forma', f); filtrar(); },
+  'limpar-filtros'() { areaVista = servicoVisto = formaVista = $('#busca').value = ''; apertar('area', null); apertar('forma', ''); listarServicos(); filtrar(); },
   'quiz-voltar': () => { const q = anotarQuiz(); q.n = Math.max(0, (q.n || 0) - 1); guardarQuiz(q); return abrir(); },
   'quiz-todos': () => { document.querySelectorAll('[name=q-avisos]').forEach(x => { x.checked = true; }); ajustarQuiz(); },
   'quiz-frase': (t, b) => { const c = $('#q-sobre'); c.value = (c.value.trim() + (c.value.trim() ? (/[.!?]$/.test(c.value.trim()) ? ' ' : '. ') : '') + t + '.').slice(0, 1500); b.hidden = true; ajustarQuiz(); },
@@ -625,7 +637,7 @@ document.addEventListener('change', async e => { // mostra a foto escolhida ante
   i.onload = () => { i.hidden = false; }; i.src = URL.createObjectURL(b);
 });
 document.addEventListener('keydown', e => { if (e.target.id === 'm-texto' && e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover:hover)').matches) { e.preventDefault(); $('#f-mensagem').requestSubmit(); } });
-document.addEventListener('input', e => { if (e.target.matches('.nasc')) e.target.value = barras(e.target.value); if (e.target.id === 'm-texto') { e.target.style.height = ''; e.target.style.height = Math.min(e.target.scrollHeight + 2, 140) + 'px'; } if (e.target.closest('#f-quiz')) ajustarQuiz(); if (e.target.dataset.mostrar) e.target.dataset.mostrar.split(',').forEach(i => { $('#' + i).type = e.target.checked ? 'text' : 'password'; }); if (e.target.name === 'papel' || e.target.id === 'p-pj') ajustarPerfil(); if (['busca', 'f-servico', 'f-forma'].includes(e.target.id)) filtrar(); if (e.target.id === 'v-tipo') { $('#v-servico').value = ''; $('#v-servico').dataset.atual = ''; ajustarArea(); sugerirTitulo(); } if (e.target.id === 'v-servico') sugerirTitulo(); if (e.target.id === 'v-detalhes') contarLetras(); if (e.target.id === 'v-cobranca') ajustarValor(); if (e.target.name === 'forma') ajustarForma(); if (e.target.name === 'plano' || e.target.id === 'v-inicio') dica(); });
+document.addEventListener('input', e => { if (e.target.matches('.nasc')) e.target.value = barras(e.target.value); if (e.target.id === 'm-texto') { e.target.style.height = ''; e.target.style.height = Math.min(e.target.scrollHeight + 2, 140) + 'px'; } if (e.target.closest('#f-quiz')) ajustarQuiz(); if (e.target.dataset.mostrar) e.target.dataset.mostrar.split(',').forEach(i => { $('#' + i).type = e.target.checked ? 'text' : 'password'; }); if (e.target.name === 'papel' || e.target.id === 'p-pj') ajustarPerfil(); if (e.target.id === 'busca') filtrar(); if (e.target.name === 'tipo') { $('#v-servicos').dataset.atual = ''; ajustarArea(); sugerirTitulo(); } if (e.target.name === 'servico') sugerirTitulo(); if (e.target.id === 'v-detalhes') contarLetras(); if (e.target.name === 'cobranca') ajustarValor(); if (e.target.name === 'forma') ajustarForma(); if (e.target.name === 'plano' || e.target.id === 'v-inicio') dica(); });
 addEventListener('popstate', abrir);
 
 // ===== começo =====

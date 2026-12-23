@@ -30,7 +30,7 @@ main{width:100%;max-width:1240px;margin:0 auto;padding:28px 16px 48px;flex:1}
 .busca-grande button{border-radius:999px;padding:10px 22px;font-size:19px;font-weight:700;gap:6px;background:#0b1f5e;color:#fff}.busca-grande button svg{stroke:#fff}
 .linha,.acoes{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .topo{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:end;margin-bottom:18px}
-.filtros{margin-bottom:18px}.abas{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px;scrollbar-width:none}.abas button{flex:none;min-height:44px;padding:8px 16px;border-radius:22px;gap:6px}.abas button[aria-pressed=true],.abas button[aria-pressed=true]:hover:not(:disabled){background:var(--acao);color:#fff;border-color:var(--acao)}.filtros input{flex:2 1 230px}.filtros select{flex:1 1 170px}
+.filtros{display:grid;gap:14px;margin-bottom:24px}.abas{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px;scrollbar-width:none}.abas button{flex:none;min-height:44px;padding:8px 16px;border-radius:22px;gap:6px}.abas button[aria-pressed=true],.abas button[aria-pressed=true]:hover:not(:disabled){background:var(--acao);color:#fff;border-color:var(--acao)}
 input,select,textarea{font:inherit;width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
 input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:22px;flex:none;margin:2px 0 0;accent-color:var(--acao)}
 label{display:block;font-weight:600}label>input,label>select,label>textarea{margin-top:4px;font-weight:400}
@@ -116,3 +116,18 @@ body:has(.conversa) footer{display:none}
 .link,.link:hover:not(:disabled){min-height:44px;padding:6px 10px;background:none;color:inherit;text-decoration:underline}.foto-campo>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:1}.foto-campo small{flex-basis:100%;color:var(--soft)}.foto-campo label.botao{flex:none;min-width:0}
 .escondido{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}.escondido:focus-visible~small{outline:3px solid #e08a00}
 .pessoa+.acoes{border-top:1px solid var(--line);padding-top:16px;margin-top:14px}
+/* escolhas com botões do app: Início e Anunciar */
+.segmento{display:flex;gap:4px;padding:4px;border-radius:14px;background:color-mix(in srgb,var(--acao) 12%,var(--card));max-width:520px}
+.segmento button{flex:1;min-height:46px;padding:8px 6px;border-radius:11px;background:none;color:var(--ink)}
+.tijolos{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}@media(min-width:721px){.tijolos{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}
+.tijolos button,.toque span{background:var(--card);color:var(--ink);border:1.5px solid color-mix(in srgb,var(--line) 45%,transparent);border-radius:14px;font-weight:600;transition:background-color .15s,border-color .15s}
+.tijolos button,.tijolos span,.dupla span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;width:100%;height:100%;min-height:92px;padding:12px 6px;font-size:15px;line-height:1.15}
+.tijolos i,.dupla i{font-style:normal;font-size:28px;line-height:1}.tijolos b,.dupla b,.trio b{font-weight:600}
+.toque{position:relative;cursor:pointer}.toque input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.segmento button[aria-pressed=true],.tijolos button[aria-pressed=true],.toque input:checked+span{background:var(--acao);border-color:var(--acao);color:#fff}
+@media(hover:hover){.segmento button:hover:not(:disabled):not([aria-pressed=true]),.tijolos button:hover:not(:disabled):not([aria-pressed=true]){background:color-mix(in srgb,var(--acao) 14%,var(--card))}}
+.toque input:focus-visible+span{outline:3px solid #e08a00;outline-offset:2px}.toque small{color:inherit;opacity:.85;font-size:14px}
+.grupo{border:0;padding:0}.grupo legend{padding:0;margin-bottom:10px;font-size:19px}.grupo legend small{font-weight:400;color:var(--soft);font-size:15px}
+.dupla{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dupla span{min-height:124px;font-size:17px}
+.fichas{display:flex;flex-wrap:wrap;gap:8px}.fichas span{display:flex;align-items:center;gap:8px;min-height:46px;padding:8px 16px;border-radius:23px;font-size:16px}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.trio span{display:grid;gap:2px;justify-items:center;padding:12px 4px;font-size:16px}

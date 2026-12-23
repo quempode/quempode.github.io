@@ -1,5 +1,5 @@
 // Deixa instalar como aplicativo. Ao publicar mudança: aumente a VERSAO aqui e o ?v= no index.html.
-const VERSAO = 'quempode-v23';
+const VERSAO = 'quempode-v24';
 const ARQUIVOS = ['./', 'style.css', 'config.js', 'app.js', 'rua.svg', 'manifest.json', 'icones/icone-192.png', 'icones/icone-512.png', 'icones/marca.svg', 'aviso.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSAO).map(k => caches.delete(k)))).then(() => self.clients.claim())));
