@@ -363,7 +363,7 @@ const telas = {
     return [`<form id="f-vaga" class="form estreito" data-id="${esc(id || '')}"><h1 class="todo">${id ? 'Editar anúncio' : 'Anunciar'}</h1>${v.estado === 'recusada' ? `<div class="recusado todo"><b>O que corrigir</b><p class="texto">${esc(v.motivo || 'Confira as regras de uso.')}</p></div>` : ''}
       <fieldset class="todo grupo"><legend>O que você vai anunciar?</legend><div class="linhas">${Object.entries(FORMAS).map(([k, [nome, , figura, curta]]) => opcao('forma', k, v.forma === k, `<i aria-hidden="true">${figura}</i><span><b>${nome}</b><small>${curta}</small></span>`)).join('')}</div><p class="fraco" id="v-explica" aria-live="polite"></p></fieldset>
       <fieldset class="todo grupo"><legend>Qual é a área?</legend><div class="tijolos">${[...new Set([...areas.map(a => a.area), ...(v.tipo ? [v.tipo] : [])])].map(t => opcao('tipo', t, t === v.tipo, figura(t))).join('')}</div></fieldset>
-      <fieldset class="todo grupo" id="v-servicos" data-atual="${esc(id ? v.servico || 'Outro' : '')}" hidden><legend id="v-qual"></legend><div class="fichas"></div></fieldset>
+      <fieldset class="todo grupo" id="v-servicos" data-atual="${esc(id ? v.servico || 'Outro' : '')}" data-antigo="${esc(id ? v.servico || 'Outro' : '')}" data-area="${esc(v.tipo || '')}" data-era="${id ? v.forma : ''}" hidden><legend id="v-qual"></legend><div class="fichas"></div></fieldset>
       <label class="todo" id="v-titulo-l">Título do anúncio<input id="v-titulo" required minlength="3" maxlength="60" placeholder="Ex.: Eletricista para trocar a fiação da casa" value="${esc(v.titulo)}"></label>
       <label>Seu nome ou da empresa<input id="v-quem" required minlength="2" maxlength="60" value="${esc(v.quem)}"></label>
       <label>Bairro ou região<input id="v-lugar" required minlength="2" maxlength="80" placeholder="Ex.: Centro, ou zona rural a 15 km" value="${esc(v.lugar)}"></label>
@@ -378,7 +378,7 @@ const telas = {
       <fieldset class="todo grupo"><legend>Quanto tempo no ar?</legend>${GRATIS ? '<p class="bom">Grátis no lançamento. Os preços abaixo valem depois, e avisamos antes de cobrar.</p>' : ''}
         <p class="preco-unico" data-forma="rapido"><b>3 dias no ar</b><span>${dinheiro(PRECO_RAPIDO)}</span></p><div class="planos" data-forma="diaria emprego">${[['Normal', false], ['Urgente, no topo da lista', true]].map(([n, u]) => `<div><h3>${n}</h3><div class="trio">${[1, 2, 3].map(s => opcao('plano', s + (u ? 'u' : ''), v.semanas === s && !!v.urgente === u, `<b>${plural(s, 'semana', 'semanas')}</b><small></small>`)).join('')}</div></div>`).join('')}</div><p class="fraco" id="v-dica" aria-live="polite"></p></fieldset>
       <label class="marcar todo"><input id="v-ok" type="checkbox" required>O anúncio é real, é para maiores de 18 anos e vou cumprir a lei na contratação.</label>
-      <div class="todo largo-p"><p class="fraco">${GRATIS ? 'Você não paga nada agora. ' : ''}O anúncio passa por uma conferência antes de aparecer.</p><div><button>${id ? 'Salvar e enviar para conferência' : 'Enviar anúncio'}</button></div></div></form>`, () => { ajustarArea(); ajustarForma(); contarLetras(); }];
+      <div class="todo largo-p"><p class="fraco">${GRATIS ? 'Você não paga nada agora. ' : ''}O anúncio passa por uma conferência antes de aparecer.</p><div><button>${id ? 'Salvar e enviar para conferência' : 'Enviar anúncio'}</button></div></div></form>`, () => { ajustarForma(); contarLetras(); }];
   },
   async meus() {
     cabecalho('Meus anúncios e candidaturas', 'Seus anúncios e candidaturas.');
@@ -423,16 +423,22 @@ const telas = {
 const dono = () => `<p>Responsável: <b>${esc(C.responsavel || 'a definir antes de abrir o site')}</b>. Contato: <b>${esc(C.contato || 'a definir antes de abrir o site')}</b>.</p>`;
 
 // serviços da área escolhida na página inicial
+// serviços de uma área; no Serviço rápido, só os que o responsável ligou no painel
+const servicosDe = (area, forma) => { const a = areas.find(x => x.area === area); return (forma === 'rapido' ? a?.rapidos : null) || a?.servicos || []; };
 function listarServicos() {
-  const s = areas.find(a => a.area === areaVista)?.servicos || [], c = $('#f-servicos');
+  document.querySelectorAll('.filtros [data-acao=area]').forEach(b => { b.hidden = !servicosDe(b.dataset.id, formaVista).length; });
+  if (!servicosDe(areaVista, formaVista).length) { areaVista = ''; apertar('area', null); }
+  const s = servicosDe(areaVista, formaVista), c = $('#f-servicos'); if (!s.includes(servicoVisto)) servicoVisto = '';
   c.hidden = !s.length; c.innerHTML = ['', ...s].map(x => `<button type="button" class="claro" data-acao="servico" data-id="${esc(x)}" aria-pressed="${x === servicoVisto}">${x ? esc(x) : 'Todos'}</button>`).join('');
 }
 function apertar(acao, valor) { document.querySelectorAll(`.filtros [data-acao=${acao}]`).forEach(b => b.setAttribute('aria-pressed', b.dataset.id === valor)); }
 // anúncio: a área escolhida define os serviços e o exemplo de descrição
 function ajustarArea() {
-  const a = marcado('tipo'), c = $('#v-servicos'), atual = c.dataset.atual, s = areas.find(x => x.area === a)?.servicos || [];
-  c.hidden = !a; // o serviço antigo do anúncio continua na lista, mesmo se saiu do painel
-  c.querySelector('.fichas').innerHTML = a ? [...new Set([...s, ...(atual ? [atual] : []), 'Outro'])].map(x => opcao('servico', x, x === atual, esc(x))).join('') : '';
+  const f = marcado('forma'), c = $('#v-servicos'), o = c.dataset, antes = marcado('servico') || o.atual; o.atual = '';
+  const doAnuncio = area => area === o.area && f === o.era; // o que o anúncio já tinha continua na lista, mesmo se saiu do painel
+  document.querySelectorAll('#f-vaga [name=tipo]').forEach(i => { const some = !servicosDe(i.value, f).length && !doAnuncio(i.value); i.closest('label').hidden = some; if (some) i.checked = false; });
+  const a = marcado('tipo'), lista = [...new Set([...servicosDe(a, f), ...(doAnuncio(a) ? [o.antigo] : []), 'Outro'])];
+  c.hidden = !a; c.querySelector('.fichas').innerHTML = a ? lista.map(x => opcao('servico', x, x === antes, esc(x))).join('') : '';
   ajustarExemplo();
 }
 function ajustarExemplo() { const a = marcado('tipo'); $('#v-detalhes').placeholder = marcado('forma') === 'rapido' ? EXEMPLOS_RAPIDOS[a] || 'Ex.: Conte em poucas palavras o que precisa.' : EXEMPLOS[a] || EXEMPLO; }
@@ -467,7 +473,7 @@ function ajustarValor() { // a combinar não pede valor
   const x = marcado('forma') === 'rapido' || marcado('cobranca') === 'combinar', i = $('#v-valor'); $('#v-valor-l').hidden = i.disabled = x; i.required = !x; if (x) i.value = '';
 }
 function ajustarForma() {
-  const f = marcado('forma'), d = f === 'diaria', r = f === 'rapido';
+  const f = marcado('forma'), d = f === 'diaria', r = f === 'rapido'; ajustarArea();
   document.querySelectorAll('#f-vaga [data-forma]').forEach(x => { x.hidden = !x.dataset.forma.split(' ').includes(f); (x.matches('fieldset') ? [x] : x.querySelectorAll('input')).forEach(i => { i.disabled = x.hidden; }); });
   $('#v-explica').textContent = FORMAS[f][4]; $('#v-qual').textContent = f === 'emprego' ? 'Qual é a função?' : 'Qual serviço?';
   $('#v-pagar').textContent = d ? 'Como vai pagar?' : 'Qual é o salário?'; $('#v-valor-t').textContent = d ? 'Valor (R$)' : 'Salário (R$)';
@@ -602,7 +608,7 @@ const acoes = {
   recarregar: () => abrir(),
   area(a) { areaVista = a === areaVista ? '' : a; servicoVisto = ''; apertar('area', areaVista); listarServicos(); filtrar(); }, // tocar de novo desmarca
   servico(s) { servicoVisto = s; apertar('servico', s); filtrar(); },
-  forma(f) { formaVista = f; apertar('forma', f); filtrar(); },
+  forma(f) { formaVista = f; apertar('forma', f); listarServicos(); filtrar(); },
   'limpar-filtros'() { areaVista = servicoVisto = formaVista = $('#busca').value = ''; apertar('area', null); apertar('forma', ''); listarServicos(); filtrar(); },
   'quiz-voltar': () => { const q = anotarQuiz(); q.n = Math.max(0, (q.n || 0) - 1); guardarQuiz(q); return abrir(); },
   'quiz-todos': () => { document.querySelectorAll('[name=q-avisos]').forEach(x => { x.checked = true; }); ajustarQuiz(); },
@@ -654,7 +660,7 @@ document.addEventListener('change', async e => { // mostra a foto escolhida ante
   i.onload = () => { i.hidden = false; }; i.src = URL.createObjectURL(b);
 });
 document.addEventListener('keydown', e => { if (e.target.id === 'm-texto' && e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover:hover)').matches) { e.preventDefault(); $('#f-mensagem').requestSubmit(); } });
-document.addEventListener('input', e => { if (e.target.matches('.nasc')) e.target.value = barras(e.target.value); if (e.target.id === 'm-texto') { e.target.style.height = ''; e.target.style.height = Math.min(e.target.scrollHeight + 2, 140) + 'px'; } if (e.target.closest('#f-quiz')) ajustarQuiz(); if (e.target.dataset.mostrar) e.target.dataset.mostrar.split(',').forEach(i => { $('#' + i).type = e.target.checked ? 'text' : 'password'; }); if (e.target.name === 'papel' || e.target.id === 'p-pj') ajustarPerfil(); if (e.target.id === 'busca') filtrar(); if (e.target.name === 'tipo') { $('#v-servicos').dataset.atual = ''; ajustarArea(); sugerirTitulo(); } if (e.target.name === 'servico') sugerirTitulo(); if (e.target.id === 'v-detalhes') contarLetras(); if (e.target.name === 'cobranca') ajustarValor(); if (e.target.name === 'forma') ajustarForma(); if (e.target.name === 'plano' || e.target.id === 'v-inicio') dica(); });
+document.addEventListener('input', e => { if (e.target.matches('.nasc')) e.target.value = barras(e.target.value); if (e.target.id === 'm-texto') { e.target.style.height = ''; e.target.style.height = Math.min(e.target.scrollHeight + 2, 140) + 'px'; } if (e.target.closest('#f-quiz')) ajustarQuiz(); if (e.target.dataset.mostrar) e.target.dataset.mostrar.split(',').forEach(i => { $('#' + i).type = e.target.checked ? 'text' : 'password'; }); if (e.target.name === 'papel' || e.target.id === 'p-pj') ajustarPerfil(); if (e.target.id === 'busca') filtrar(); if (e.target.name === 'tipo') { $('#v-servicos .fichas').innerHTML = ''; ajustarArea(); sugerirTitulo(); } if (e.target.name === 'servico') sugerirTitulo(); if (e.target.id === 'v-detalhes') contarLetras(); if (e.target.name === 'cobranca') ajustarValor(); if (e.target.name === 'forma') ajustarForma(); if (e.target.name === 'plano' || e.target.id === 'v-inicio') dica(); });
 addEventListener('popstate', abrir);
 
 // ===== começo =====
