@@ -134,3 +134,4 @@ body:has(.conversa) footer{display:none}
 .preco-unico{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;padding:14px 18px;border:1.5px solid var(--acao);border-radius:14px;font-size:18px}.preco-unico span{font-weight:700}
 @media(max-width:420px){.segmento button{font-size:15px;padding:8px 2px}}
 .curto{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.recusado{display:grid;gap:4px;padding:12px 16px;border-radius:12px;background:color-mix(in srgb,var(--red) 12%,transparent)}.recusado b{color:var(--red)}
