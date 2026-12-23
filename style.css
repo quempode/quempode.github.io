@@ -114,5 +114,5 @@ body:has(.conversa) footer{display:none}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.chips span{padding:4px 12px;border-radius:16px;background:color-mix(in srgb,var(--acao) 12%,transparent);font-size:16px}
 .perfil .conta{gap:0}.conta h2{margin-bottom:8px}.conta button,.conta button:hover:not(:disabled){width:100%;justify-content:flex-start;text-align:left;padding:11px 0;border-radius:0;background:none;color:var(--ink);border-top:1px solid color-mix(in srgb,var(--line) 45%,transparent)}.conta button.perigo,.conta button.perigo:hover:not(:disabled){color:var(--red)}
 .link,.link:hover:not(:disabled){min-height:44px;padding:6px 10px;background:none;color:inherit;text-decoration:underline}.foto-campo>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:1}.foto-campo small{flex-basis:100%;color:var(--soft)}.foto-campo label.botao{flex:none;min-width:0}
-.escondido{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}.escondido:focus-visible~small{outline:3px solid #e08a00}.campo-pdf{display:grid;gap:6px}.campo-pdf label{font-weight:600}.campo-pdf small{color:var(--soft)}
+.escondido{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}.escondido:focus-visible~small{outline:3px solid #e08a00}
 .pessoa+.acoes{border-top:1px solid var(--line);padding-top:16px;margin-top:14px}

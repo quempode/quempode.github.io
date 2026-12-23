@@ -178,7 +178,6 @@ const ramo = v => esc(v.tipo) + (v.servico ? ': ' + esc(v.servico) : '');
 const inclui = v => [v.almoco && 'almoço', v.transporte && 'transporte'].filter(Boolean).join(' e ');
 const selo = v => v.urgente ? '<span class="selo">Urgente</span>' : '';
 const resumo = v => `${selo(v)}<h3><a href="./?vaga=${esc(v.id)}">${esc(v.titulo)}</a></h3>${preco(v)}<p>${esc(v.lugar)}. ${quando(v)}.</p><p class="fraco">${ramo(v)}.</p><p class="fraco">${esc(v.quem)}${inclui(v) ? '. Inclui ' + inclui(v) : ''}.</p>${v.total ? `<p class="fraco"><b>${candidatos(v.total)}.</b></p>` : ''}`;
-const arquivoCv = (id, como) => id + (como === 'pj' ? '/curriculo-empresa.pdf' : '/curriculo.pdf');
 const candidatos = n => n ? plural(n, 'pessoa já se candidatou', 'pessoas já se candidataram') : 'Ninguém se candidatou ainda. Seja o primeiro';
 const zap = (numero, texto) => `https://wa.me/${numero ? '55' + numero : ''}?text=${encodeURIComponent(texto)}`;
 const enderecoVaga = v => `${location.origin}${location.pathname}?vaga=${v.id}`;
@@ -197,7 +196,7 @@ const EXEMPLOS = {
   'Babá e cuidados': 'Ex.: Cuidar de duas crianças, de 3 e 6 anos, de segunda a sexta, das 7h às 17h. Dar almoço e levar na escola.',
   'Comércio': 'Ex.: Atender no balcão e repor as prateleiras. De segunda a sábado, das 8h às 18h. Precisa ter boa conversa e saber usar o computador.' };
 const EXEMPLO = 'Ex.: Conte o que precisa ser feito, o tamanho do serviço, o horário e o que a pessoa precisa levar.';
-const FRASES = ['Tenho experiência', 'Aprendo rápido', 'Posso começar logo', 'Tenho transporte', 'Trabalho nos fins de semana'];
+const FRASES = ['Tenho experiência', 'Aprendo rápido', 'Posso começar logo', 'Tenho transporte', 'Tenho ferramentas', 'Trabalho nos fins de semana'];
 const SEXOS = { feminino: 'Feminino', masculino: 'Masculino', nao: 'Prefiro não dizer' };
 // nascimento: a pessoa digita só os números (dia, mês e ano) e as barras entram sozinhas
 const barras = t => t.replace(/\D/g, '').slice(0, 8).replace(/^(\d\d)(\d)/, '$1/$2').replace(/^(\d\d\/\d\d)(\d)/, '$1/$2');
@@ -220,7 +219,7 @@ function telaQuiz() {
     zap: () => [`Prazer, ${nome}! Qual é o seu WhatsApp?`, q.papel === 'contratar' ? 'Ele não aparece no anúncio.' : 'Ninguém vê seu número. Ele só aparece para quem contratar você.', `<input id="q-zap" class="grande" aria-label="WhatsApp com DDD" type="tel" inputmode="tel" required maxlength="20" autocomplete="tel" placeholder="(69) 99999-0000" value="${esc(q.zap)}">`, 'Continuar'],
     voce: () => ['Seu sexo e sua idade', 'Quem anunciou vê isso quando você se candidata.', `<div class="escolhas">${Object.entries(SEXOS).map(([k, t]) => escolha('radio', 'q-sexo', k, { feminino: '👩', masculino: '👨', nao: '🙂' }[k], t, '', q.sexo === k)).join('')}</div><label>Data de nascimento<input id="q-nasc" class="grande nasc" inputmode="numeric" required maxlength="10" autocomplete="off" placeholder="dia/mês/ano" value="${esc(q.nasc)}"></label><p class="fraco">Só a idade aparece, nunca a data.</p>`, 'Continuar'],
     avisos: () => ['Que tipo de trabalho você quer?', 'Pode marcar vários. ' + (LOCAL || window.CONFIG?.chaveAvisos ? 'A gente avisa quando aparecer um novo.' : 'Em breve, a gente avisa no celular quando aparecer um novo.'), `<div class="escolhas duas">${areas.map(({ area: t, servicos: s }) => escolha('checkbox', 'q-avisos', t, desenho(t), esc(t), esc(s.slice(0, 3).join(', ')), q.avisos?.includes(t))).join('')}</div><button type="button" class="claro" data-acao="quiz-todos">Marcar todos</button>`, 'Continuar'],
-    sobre: () => ['Fale um pouco sobre você', 'Onde já trabalhou? O que sabe fazer? Toque nas frases prontas ou escreva do seu jeito.', `<div class="frases">${FRASES.map(f => `<button type="button" class="claro" data-acao="quiz-frase" data-id="${f}">+ ${f}</button>`).join('')}</div><textarea id="q-sobre" aria-label="Sobre você" rows="5" maxlength="600" placeholder="Ex.: Trabalhei dois anos em mercado e faço faxina em casas.">${esc(q.sobre)}</textarea><p class="fraco">Não escreva CPF nem endereço.</p>`, 'Continuar'],
+    sobre: () => ['Fale um pouco sobre você', 'Onde já trabalhou e por quanto tempo? O que sabe fazer? É isso que ajuda você a ser escolhido.', `<div class="frases">${FRASES.map(f => `<button type="button" class="claro" data-acao="quiz-frase" data-id="${f}">+ ${f}</button>`).join('')}</div><textarea id="q-sobre" aria-label="Sobre você" rows="6" maxlength="1500" placeholder="Ex.: Trabalhei dois anos em mercado e faço faxina em casas.">${esc(q.sobre)}</textarea><p class="fraco">Não escreva CPF nem endereço.</p>`, 'Continuar'],
     fim: () => [`Falta só confirmar, ${nome}!`, 'O QuemPode é só para maiores de idade.', `<label class="escolha"><input id="q-aceito" type="checkbox" required><span><b>Tenho 18 anos ou mais</b><small>E aceito as <a href="./?p=regras" target="_blank">regras de uso</a> e a <a href="./?p=privacidade" target="_blank">política de privacidade</a>.</small></span></label>`, 'Concluir cadastro'],
   }[passo]();
   return [`<form id="f-quiz" class="quiz" data-passo="${passo}"><div class="andamento"><p class="fraco">Pergunta ${n + 1} de ${passos.length}</p><progress max="${passos.length}" value="${n + 1}" aria-label="Andamento do cadastro"></progress></div>
@@ -251,13 +250,12 @@ const avatar = (id, nome, foto) => `<span class="avatar"><span aria-hidden="true
 const sexoIdade = (sexo, idade) => [sexo !== 'nao' && SEXOS[sexo], idade && idade + ' anos'].filter(Boolean).join(', ');
 const idadeDe = iso => { if (!iso) return 0; const [a, m, d] = iso.split('-').map(Number), h = new Date(); return h.getFullYear() - a - (h.getMonth() + 1 < m || (h.getMonth() + 1 === m && h.getDate() < d) ? 1 : 0); };
 function verPerfil(p) {
-  const trab = p.papel !== 'contratar', falta = trab ? [!p.foto && 'foto', !(p.sexo && p.nascimento) && 'sexo e idade', !p.sobre && 'descrição', !p.curriculo && 'currículo'].filter(Boolean) : [];
+  const trab = p.papel !== 'contratar', falta = trab ? [!p.foto && 'foto', !(p.sexo && p.nascimento) && 'sexo e idade', !p.sobre && 'descrição'].filter(Boolean) : [];
   const linha = (nome, valor, obs) => `<div><dt>${nome}</dt><dd>${valor}${obs ? `<small>${obs}</small>` : ''}</dd></div>`;
-  const cv = (tem, como) => tem ? `<button type="button" class="claro" data-acao="ver-curriculo" data-id="${esc(user.id)}" data-como="${como}">Ver currículo</button>` : 'Nenhum PDF enviado';
   return [`<div class="perfil estreito"><section class="cartao"><div class="ficha">${avatar(user.id, p.nome, p.foto)}<div><h1>${esc(p.nome)}</h1>${trab && sexoIdade(p.sexo, idadeDe(p.nascimento)) ? `<p>${sexoIdade(p.sexo, idadeDe(p.nascimento))}</p>` : ''}<p class="fraco">${{ trabalhar: 'Procura trabalho', contratar: 'Contrata', ambos: 'Trabalha e contrata' }[p.papel]}</p></div></div>
     ${trab && p.sobre ? `<p class="texto">${esc(p.sobre)}</p>` : ''}${falta.length ? `<p class="dica-perfil">Complete seu perfil para ser mais escolhido. Falta: ${falta.join(', ').replace(/, ([^,]*)$/, ' e $1')}.</p>` : ''}
     <a class="botao" href="./?p=perfil&editar=1">Editar perfil</a></section>
-    <section class="cartao"><h2>Seus dados</h2><dl class="dados">${linha('WhatsApp', esc(fone(p.whatsapp)), 'Só aparece depois de fechar uma contratação.')}${linha('E-mail', esc(user.email || ''))}${trab ? linha('Trabalhos que você quer', (p.avisos || []).length ? `<span class="chips">${p.avisos.map(a => `<span>${esc(a)}</span>`).join('')}</span>` : 'Nenhum escolhido') + linha('Currículo', cv(p.curriculo, 'pf')) : ''}${trab && p.como_empresa ? linha('Empresa', esc(p.empresa_nome), esc(p.empresa_sobre)) + linha('Currículo da empresa', cv(p.empresa_curriculo, 'pj')) : ''}</dl></section>
+    <section class="cartao"><h2>Seus dados</h2><dl class="dados">${linha('WhatsApp', esc(fone(p.whatsapp)), 'Só aparece depois de fechar uma contratação.')}${linha('E-mail', esc(user.email || ''))}${trab ? linha('Trabalhos que você quer', (p.avisos || []).length ? `<span class="chips">${p.avisos.map(a => `<span>${esc(a)}</span>`).join('')}</span>` : 'Nenhum escolhido') : ''}${trab && p.como_empresa ? linha('Empresa', esc(p.empresa_nome), esc(p.empresa_sobre)) : ''}</dl></section>
     <section class="cartao"><h2>Avisos neste celular</h2><p class="fraco" id="p-avisos-estado"></p><button type="button" data-acao="ativar-avisos" hidden>Ativar avisos</button></section>
     <section class="cartao conta"><h2>Conta</h2><button type="button" data-acao="trocar-senha">Trocar senha</button><button type="button" data-acao="sair">Sair da conta</button><button type="button" class="perigo" data-acao="excluir-conta">Excluir minha conta</button></section></div>`, () => { mostrarEstadoAvisos(); mostrarFotos(); }];
 }
@@ -288,7 +286,7 @@ const telas = {
       ...(v.valor != null && v.cobranca !== 'servico' && { baseSalary: { '@type': 'MonetaryAmount', currency: 'BRL', value: { '@type': 'QuantitativeValue', value: Number(v.valor), unitText: { hora: 'HOUR', dia: 'DAY', mes: 'MONTH' }[v.cobranca] } } }) });
     return [`<article class="estreito cartao">${selo(v)}<h1>${esc(v.titulo)}</h1>${preco(v)}<p>${esc(v.lugar)}. ${quando(v)}.</p><p>${inclui(v) ? 'Inclui ' + inclui(v) + '.' : 'Almoço e transporte não incluídos.'}</p>
       ${v.detalhes ? `<p class="texto">${esc(v.detalhes)}</p>` : ''}<p class="fraco">Anunciado por ${esc(v.quem)}. ${ramo(v)}.</p><p><b>${candidatos(v.total)}.</b></p>
-      ${proprios.has(v.id) ? '<p class="bom">Este anúncio é seu.</p><a class="botao" href="./?p=meus">Ver candidatos</a>' : minhas.has(v.id) ? `<p class="bom">Você já se candidatou. Combine tudo pela conversa. O WhatsApp é liberado se você for contratado.</p>${botaoConversa(v.id, user.id, 0)}` : `<form id="f-candidatar" class="largo-p" data-id="${esc(v.id)}">${perfil?.como_empresa ? `<fieldset><legend>Qual currículo quer enviar?</legend><label class="marcar"><input type="radio" name="como" value="pf" checked>Pessoa física: ${esc(perfil.nome)}</label><label class="marcar"><input type="radio" name="como" value="pj">Empresa: ${esc(perfil.empresa_nome)}</label></fieldset>` : ''}<label>Recado para quem contrata (se quiser)<textarea id="c-msg" rows="3" maxlength="400" placeholder="Ex.: Tenho experiência e posso começar cedo."></textarea></label><p class="fraco">Só quem anunciou vai ver seu nome, foto, sexo, idade, descrição e currículo. Seu WhatsApp e e-mail só aparecem se você for contratado.</p><button>Quero esse serviço</button></form>`}
+      ${proprios.has(v.id) ? '<p class="bom">Este anúncio é seu.</p><a class="botao" href="./?p=meus">Ver candidatos</a>' : minhas.has(v.id) ? `<p class="bom">Você já se candidatou. Combine tudo pela conversa. O WhatsApp é liberado se você for contratado.</p>${botaoConversa(v.id, user.id, 0)}` : `<form id="f-candidatar" class="largo-p" data-id="${esc(v.id)}">${perfil?.como_empresa ? `<fieldset><legend>Como quer se candidatar?</legend><label class="marcar"><input type="radio" name="como" value="pf" checked>Pessoa física: ${esc(perfil.nome)}</label><label class="marcar"><input type="radio" name="como" value="pj">Empresa: ${esc(perfil.empresa_nome)}</label></fieldset>` : ''}<label>Conte sua experiência para este serviço<small>Com o que já trabalhou, há quanto tempo e quando pode começar. A descrição do seu perfil vai junto.</small><textarea id="c-msg" rows="5" maxlength="1000" placeholder="Ex.: Já fiz esse serviço por dois anos. Tenho as ferramentas e posso começar amanhã cedo."></textarea></label><p class="fraco">Só quem anunciou vai ver seu nome, foto, sexo, idade e descrição. Seu WhatsApp e e-mail só aparecem se você for contratado.</p><button>Quero esse serviço</button></form>`}
       <div class="acoes">${compartilhar(v)}${proprios.has(v.id) ? '' : `<button class="claro" data-acao="denunciar" data-id="${esc(v.id)}">Denunciar</button>`}</div></article>`];
   },
   async entrar() {
@@ -320,7 +318,6 @@ const telas = {
     cabecalho('Meu perfil', 'Seu cadastro.');
     const p = perfil;
     if (!new URLSearchParams(location.search).has('editar')) return verPerfil(p);
-    const guardado = (tem, acao, id, quem) => tem ? `Você já tem um guardado. Escolha outro para trocar. <button type="button" class="link" data-acao="${acao}" data-id="${id}">Apagar</button>` : quem;
     return [`<form id="f-perfil" class="estreito perfil"><h1>Editar perfil</h1>
       <section class="form"><h2 class="todo">Seus dados</h2>
         <div class="todo foto-campo" data-ver="trabalhar"><span class="avatar"><span aria-hidden="true">${iniciais(p.nome)}</span><img id="p-foto-ver" alt="Sua foto" ${p.foto ? `data-foto="${esc(user.id)}"` : ''} hidden></span><div><label class="botao claro" for="p-foto">${p.foto ? 'Trocar foto' : 'Colocar foto'}</label><input id="p-foto" class="escondido" type="file" accept="image/*">${p.foto ? '<button type="button" class="link" data-acao="apagar-foto">Apagar foto</button>' : ''}<small>Só quem receber sua candidatura vê.</small></div></div>
@@ -330,13 +327,11 @@ const telas = {
         <label data-ver="trabalhar">Data de nascimento<input id="p-nasc" class="nasc" inputmode="numeric" required maxlength="10" autocomplete="off" placeholder="dia/mês/ano" value="${esc((p.nascimento || '').split('-').reverse().join('/'))}"><small>Só a idade aparece para quem anunciou.</small></label>
         <fieldset class="todo"><legend>O que você procura?</legend>${Object.entries(PAPEIS).map(([k, [, n]]) => `<label class="marcar"><input type="radio" name="papel" value="${k}" ${p.papel === k ? 'checked' : ''}>${n}</label>`).join('')}</fieldset></section>
       <section class="form" data-ver="trabalhar"><h2 class="todo">Seu trabalho</h2>
-        <label class="todo">Fale sobre você (se quiser)<small>Onde já trabalhou e o que sabe fazer. Não escreva CPF nem endereço.</small><textarea id="p-sobre" rows="4" maxlength="600" placeholder="Ex.: Trabalhei dois anos em mercado e faço faxina em casas.">${esc(p.sobre)}</textarea></label>
-        <div class="todo campo-pdf"><label for="p-pdf">Currículo em PDF, até 2 MB (se quiser)</label><small>${guardado(p.curriculo, 'apagar-curriculo', '', 'Só quem receber sua candidatura consegue abrir.')}</small><input id="p-pdf" type="file" accept="application/pdf"></div>
+        <label class="todo">Fale sobre você<small>Onde já trabalhou e por quanto tempo, o que sabe fazer, cursos e dias livres. Vai junto em toda candidatura. Não escreva CPF nem endereço.</small><textarea id="p-sobre" rows="7" maxlength="1500" placeholder="Ex.: Trabalhei dois anos em mercado e três como ajudante de pedreiro. Sei pintar, rebocar e assentar piso. Tenho ferramentas e moto. Livre de segunda a sábado.">${esc(p.sobre)}</textarea></label>
         <fieldset class="todo" id="p-avisos"><legend>Trabalhos que você quer</legend><p class="fraco">A gente avisa no celular quando sair um anúncio novo.</p><div class="tipos-aviso">${areas.map(({ area: t, servicos: s }) => `<label class="marcar"><input type="checkbox" name="avisos" value="${esc(t)}" ${(p.avisos || []).includes(t) ? 'checked' : ''}><span>${esc(t)}<small>${esc(s.slice(0, 3).join(', '))}</small></span></label>`).join('')}</div></fieldset></section>
-      <section class="form" data-ver="trabalhar"><h2 class="todo">Empresa ou MEI</h2><label class="marcar todo"><input id="p-pj" type="checkbox" ${p.como_empresa ? 'checked' : ''}><span>Também trabalho como empresa ou MEI<small>Você escolhe qual currículo enviar em cada vaga.</small></span></label>
+      <section class="form" data-ver="trabalhar"><h2 class="todo">Empresa ou MEI</h2><label class="marcar todo"><input id="p-pj" type="checkbox" ${p.como_empresa ? 'checked' : ''}><span>Também trabalho como empresa ou MEI<small>Você escolhe em cada vaga se vai como pessoa ou como empresa.</small></span></label>
         <label class="todo" data-ver="trabalhar-pj">Nome da empresa<input class="p-empresa" maxlength="60" minlength="2" autocomplete="organization" value="${esc(p.empresa_nome)}"></label>
-        <label class="todo" data-ver="trabalhar-pj">Fale sobre a empresa (se quiser)<small>Serviços que faz e trabalhos que já entregou.</small><textarea id="p-emp-sobre" rows="4" maxlength="600" placeholder="Ex.: Fazemos pintura e pequenas reformas há cinco anos.">${esc(p.empresa_sobre)}</textarea></label>
-        <div class="todo campo-pdf" data-ver="trabalhar-pj"><label for="p-emp-pdf">Currículo da empresa em PDF, até 2 MB (se quiser)</label><small>${guardado(p.empresa_curriculo, 'apagar-curriculo', 'pj', 'Só quem receber sua candidatura como empresa consegue abrir.')}</small><input id="p-emp-pdf" type="file" accept="application/pdf"></div></section>
+        <label class="todo" data-ver="trabalhar-pj">Fale sobre a empresa (se quiser)<small>Serviços que faz e trabalhos que já entregou.</small><textarea id="p-emp-sobre" rows="6" maxlength="1500" placeholder="Ex.: Fazemos pintura e pequenas reformas há cinco anos.">${esc(p.empresa_sobre)}</textarea></label></section>
       <div class="acoes"><button>Salvar</button><a class="botao claro" href="./?p=perfil">Cancelar</a></div></form>`, () => { ajustarPerfil(); mostrarFotos(); }];
   },
   async pronto() {
@@ -344,7 +339,7 @@ const telas = {
     const v = sessionStorage.getItem('volta'), trab = perfil.papel !== 'contratar';
     const destino = v && !/p=(perfil|senha|pronto|entrar)/.test(v) ? './' + v : './'; // volta para a vaga ou para o anúncio que a pessoa estava abrindo
     sessionStorage.removeItem('volta'); sessionStorage.removeItem('motivo');
-    return [`<div class="quiz pronto"><p class="festa" aria-hidden="true">🎉</p><h1>Tudo pronto, ${esc(perfil.nome.split(' ')[0])}!</h1><p>${trab ? 'Agora é só escolher um trabalho e tocar em "Quero esse serviço". Com foto e currículo, você chama mais atenção.' : 'Agora é só criar seu anúncio. Quem se interessar aparece em "Meus".'}</p>
+    return [`<div class="quiz pronto"><p class="festa" aria-hidden="true">🎉</p><h1>Tudo pronto, ${esc(perfil.nome.split(' ')[0])}!</h1><p>${trab ? 'Agora é só escolher um trabalho e tocar em "Quero esse serviço". Com foto e uma boa descrição, você chama mais atenção.' : 'Agora é só criar seu anúncio. Quem se interessar aparece em "Meus".'}</p>
       <div class="quiz-lista"><a class="botao" href="${esc(destino)}">Continuar</a></div></div>`];
   },
   async anunciar(id) {
@@ -377,7 +372,7 @@ const telas = {
     const [an, ca] = await Promise.all([rpc('minhas_vagas'), rpc('minhas_candidaturas')]);
     const estado = v => v.estado === 'analise' ? '<p class="fraco">Em conferência. Logo aparece no site.</p>' : v.estado === 'recusada' ? `<p class="erro">Não aprovado${v.motivo ? ': ' + esc(v.motivo) : ''}. Edite para enviar de novo.</p>` : v.no_ar ? `<p class="bom">No ar${v.inicio ? '' : ' até ' + new Date(v.ate).toLocaleDateString('pt-BR')}</p>` : v.estado === 'encerrada' ? `<p class="${contratados(v) ? 'bom' : 'fraco'}">${contratados(v) ? 'Contratação fechada. O anúncio saiu do ar.' : 'Encerrado'}</p>` : '<p class="fraco">Fora do ar: a data ou o prazo acabou. Edite para anunciar de novo.</p>';
     const contratados = v => v.candidatos.filter(c => c.contratado).length, podeContratar = v => ['aberta', 'encerrada'].includes(v.estado) && contratados(v) < v.pessoas;
-    const pessoa = (c, v) => `<div class="pessoa"><div class="ficha">${avatar(c.id, c.empresa || c.nome, c.foto)}<div><h4>${esc(c.empresa || c.nome)}</h4><p class="fraco">${c.empresa ? `Empresa. Responsável: ${esc(c.nome)}` : sexoIdade(c.sexo, c.idade) || 'Pessoa física'}</p>${c.contratado ? '<p class="bom">Contratado</p>' : ''}</div></div>${c.mensagem ? `<p class="recado texto">${esc(c.mensagem)}</p>` : ''}${c.sobre ? `<p class="texto">${esc(c.sobre)}</p>` : ''}${c.whatsapp ? `<p class="fraco">${esc(fone(c.whatsapp))}${c.email ? `<br>${esc(c.email)}` : ''}</p>` : ''}<div class="acoes">${botaoConversa(v.id, c.id, c.novas, true)}${c.contratado ? botaoZap(c.whatsapp, c.nome, v.titulo) : podeContratar(v) ? botaoContratar(v.id, c.id, c.empresa || c.nome) : ''}${c.curriculo ? `<button class="claro" data-acao="ver-curriculo" data-id="${esc(c.id)}" data-como="${esc(c.como)}">Ver currículo</button>` : ''}</div></div>`;
+    const pessoa = (c, v) => `<div class="pessoa"><div class="ficha">${avatar(c.id, c.empresa || c.nome, c.foto)}<div><h4>${esc(c.empresa || c.nome)}</h4><p class="fraco">${c.empresa ? `Empresa. Responsável: ${esc(c.nome)}` : sexoIdade(c.sexo, c.idade) || 'Pessoa física'}</p>${c.contratado ? '<p class="bom">Contratado</p>' : ''}</div></div>${c.mensagem ? `<p class="recado texto">${esc(c.mensagem)}</p>` : ''}${c.sobre ? `<p class="texto">${esc(c.sobre)}</p>` : ''}${c.whatsapp ? `<p class="fraco">${esc(fone(c.whatsapp))}${c.email ? `<br>${esc(c.email)}` : ''}</p>` : ''}<div class="acoes">${botaoConversa(v.id, c.id, c.novas, true)}${c.contratado ? botaoZap(c.whatsapp, c.nome, v.titulo) : podeContratar(v) ? botaoContratar(v.id, c.id, c.empresa || c.nome) : ''}</div></div>`;
     const A = `<section class="secao"><h2>Meus anúncios</h2>${an.length ? `<div class="grade">${an.map(v => `<article class="cartao"><h3>${esc(v.titulo)}</h3>${estado(v)}<p>${esc(v.lugar)}. ${quando(v)}.</p><p><b>${plural(v.candidatos.length, 'candidato', 'candidatos')}${v.pessoas > 1 && contratados(v) ? `, ${contratados(v)} de ${v.pessoas} contratados` : ''}</b></p>${v.candidatos.map(c => pessoa(c, v)).join('')}${v.estado === 'encerrada' ? '' : `<div class="acoes">${v.no_ar ? compartilhar(v) : ''}<a class="botao claro" href="./?p=anunciar&id=${esc(v.id)}">Editar</a><button class="claro" data-acao="encerrar" data-id="${esc(v.id)}">Encerrar</button></div>`}</article>`).join('')}</div>` : vazio('Você ainda não anunciou nenhum serviço.', './?p=anunciar', 'Anunciar um serviço')}</section>`;
     const K = `<section class="secao"><h2>Minhas candidaturas</h2>${ca.length ? `<div class="grade">${ca.map(v => `<article class="cartao">${resumo(v)}<p class="${v.no_ar || v.contratado ? 'bom' : 'fraco'}">${v.contratado ? '🎉 Parabéns, você foi contratado!' : v.no_ar ? 'Candidatura enviada' + (v.como === 'pj' ? ' como empresa' : '') : 'Vaga fora do ar'}</p><div class="acoes">${v.contratado ? botaoZap(v.whatsapp, v.quem, v.titulo) : ''}${botaoConversa(v.id, user.id, v.novas, v.contratado)}${v.contratado ? '' : `<button class="claro" data-acao="desistir" data-id="${esc(v.id)}">Retirar candidatura</button>`}</div></article>`).join('')}</div>` : vazio('Você ainda não se candidatou a nenhuma vaga.', './', 'Ver vagas abertas')}</section>`;
     return [`<h1>Meus anúncios e candidaturas</h1>${an.some(v => v.candidatos.length) || ca.length ? CONVITE : ''}${perfil.papel === 'contratar' ? A + K : K + A}`, () => { mostrarFotos(); mostrarConvite(); }];
@@ -405,11 +400,11 @@ const telas = {
   async privacidade() {
     cabecalho('Privacidade', 'Como o QuemPode usa seus dados.', '?p=privacidade');
     return [`<article class="leitura estreito"><h1>Privacidade</h1>${dono()}
-      <h2>O que guardamos</h2><ul><li>E-mail, senha (guardada em código, ninguém consegue ler), nome, WhatsApp e, se for o caso, nome da empresa.</li><li>Foto, descrição e currículo, se você quiser informar.</li><li>Sexo (se quiser dizer) e data de nascimento de quem quer trabalhar. Para quem anunciou, aparece só a idade.</li><li>Seus anúncios, candidaturas, mensagens e denúncias.</li><li>Quantos celulares têm o app, com um número sorteado que não mostra de quem é.</li></ul>
+      <h2>O que guardamos</h2><ul><li>E-mail, senha (guardada em código, ninguém consegue ler), nome, WhatsApp e, se for o caso, nome da empresa.</li><li>Foto e descrição, se você quiser informar.</li><li>Sexo (se quiser dizer) e data de nascimento de quem quer trabalhar. Para quem anunciou, aparece só a idade.</li><li>Seus anúncios, candidaturas, mensagens e denúncias.</li><li>Quantos celulares têm o app, com um número sorteado que não mostra de quem é.</li></ul>
       <h2>Para que usamos</h2><p>Para você entrar no site, publicar anúncios e se candidatar, e para evitar golpes. Não vendemos seus dados.</p>
-      <h2>Quem vê</h2><ul><li>O anúncio aprovado é público, inclusive no Google. O WhatsApp e o e-mail de quem anuncia não aparecem nele. O WhatsApp só aparece para quem foi contratado. A quantidade de candidatos aparece, mas não quem são.</li><li>Seu nome, foto, sexo, idade, descrição e currículo só aparecem para quem anunciou a vaga em que você se candidatou. Seu WhatsApp e e-mail só aparecem para essa pessoa se ela contratar você.</li><li>As mensagens só aparecem para as duas pessoas da conversa. Se uma delas denunciar, o responsável recebe uma cópia para conferir.</li><li>O responsável pelo site vê os anúncios, as denúncias e o contato de quem anunciou.</li><li>Usamos empresas de tecnologia para hospedar o site, guardar os dados e enviar os códigos por e-mail. Elas podem usar servidores fora do Brasil.</li></ul>
+      <h2>Quem vê</h2><ul><li>O anúncio aprovado é público, inclusive no Google. O WhatsApp e o e-mail de quem anuncia não aparecem nele. O WhatsApp só aparece para quem foi contratado. A quantidade de candidatos aparece, mas não quem são.</li><li>Seu nome, foto, sexo, idade e descrição só aparecem para quem anunciou a vaga em que você se candidatou. Seu WhatsApp e e-mail só aparecem para essa pessoa se ela contratar você.</li><li>As mensagens só aparecem para as duas pessoas da conversa. Se uma delas denunciar, o responsável recebe uma cópia para conferir.</li><li>O responsável pelo site vê os anúncios, as denúncias e o contato de quem anunciou.</li><li>Usamos empresas de tecnologia para hospedar o site, guardar os dados e enviar os códigos por e-mail. Elas podem usar servidores fora do Brasil.</li></ul>
       <h2>Por quanto tempo</h2><p>Enquanto sua conta existir. Anúncios fora do ar são apagados depois de cerca de 6 meses, junto com as candidaturas e conversas. Retirar a candidatura também apaga a conversa. A cópia de uma conversa denunciada fica até o anúncio ser apagado.</p>
-      <h2>Seus direitos</h2><p>No Perfil, você pode corrigir seus dados, apagar a foto e o currículo ou excluir a conta na hora. Também pode pedir acesso ou tirar dúvidas pelo contato acima.</p><p class="fraco">Atualizado em 22 de dezembro de 2026.</p></article>`];
+      <h2>Seus direitos</h2><p>No Perfil, você pode corrigir seus dados, apagar a foto ou excluir a conta na hora. Também pode pedir acesso ou tirar dúvidas pelo contato acima.</p><p class="fraco">Atualizado em 22 de dezembro de 2026.</p></article>`];
   },
 };
 const dono = () => `<p>Responsável: <b>${esc(C.responsavel || 'a definir antes de abrir o site')}</b>. Contato: <b>${esc(C.contato || 'a definir antes de abrir o site')}</b>.</p>`;
@@ -543,15 +538,12 @@ const envios = {
     sessionStorage.removeItem('quiz'); await carregarPerfil(); await ir('./?p=pronto', true);
   },
   async 'f-perfil'(f) {
-    const papel = f.papel.value, trabalha = papel !== 'contratar', pdf = trabalha && $('#p-pdf').files[0], pdfPj = trabalha && $('#p-pj').checked && $('#p-emp-pdf').files[0];
+    const papel = f.papel.value, trabalha = papel !== 'contratar';
     const arquivoFoto = trabalha && $('#p-foto').files[0], foto = arquivoFoto && await prepararFoto(arquivoFoto);
     if (arquivoFoto && !foto) return dizer('Não consegui abrir essa foto. Escolha outra imagem.');
-    if ([pdf, pdfPj].some(x => x && (x.type !== 'application/pdf' || x.size > 2097152))) return dizer('O currículo precisa ser um PDF de até 2 MB.');
     if (trabalha) { const erro = erroNascimento($('#p-nasc').value); if (erro) { $('#p-nasc').focus(); return dizer(erro); } }
     await rpc('salvar_perfil', { p: { nome: $('#p-nome').value, sexo: $('#p-sexo').value, nascimento: trabalha ? lerNascimento($('#p-nasc').value) : '', whatsapp: $('#p-zap').value, papel, sobre: $('#p-sobre').value, como_empresa: $('#p-pj').checked, empresa_nome: $('.p-empresa').value, empresa_sobre: $('#p-emp-sobre').value, avisos: [...f.querySelectorAll('[name=avisos]:checked')].map(x => x.value), aceito: true } });
     if (foto) { certo(await sb.storage.from('fotos').upload(user.id + '/foto.jpg', foto, { upsert: true, contentType: 'image/jpeg' })); await rpc('marcar_foto', { tem: true }); }
-    if (pdf) { certo(await sb.storage.from('curriculos').upload(user.id + '/curriculo.pdf', pdf, { upsert: true, contentType: 'application/pdf' })); await rpc('marcar_curriculo', { tem: true }); }
-    if (pdfPj) { certo(await sb.storage.from('curriculos').upload(arquivoCv(user.id, 'pj'), pdfPj, { upsert: true, contentType: 'application/pdf' })); await rpc('marcar_curriculo_empresa', { tem: true }); }
     await carregarPerfil(); await ir('./?p=perfil'); dizer('Perfil salvo.');
   },
   async 'f-vaga'(f) {
@@ -568,7 +560,9 @@ const envios = {
   },
   async 'f-candidatar'(f) {
     if (!user || !perfil) return pedirEntrada('candidatar');
-    await rpc('candidatar', { qual: f.dataset.id, mensagem: $('#c-msg').value, como: f.como?.value || 'pf' }); await abrir(); dizer('Candidatura enviada. Converse com quem anunciou em "Meus".');
+    const como = f.como?.value || 'pf'; // sem descrição no perfil, a experiência precisa vir no recado
+    if ($('#c-msg').value.trim().length < 10 && !(como === 'pj' ? perfil.empresa_sobre : perfil.sobre)) { $('#c-msg').focus(); return dizer('Conte um pouco da sua experiência. Pode ser curto.'); }
+    await rpc('candidatar', { qual: f.dataset.id, mensagem: $('#c-msg').value, como }); await abrir(); dizer('Candidatura enviada. Converse com quem anunciou em "Meus".');
   },
 };
 document.addEventListener('submit', async e => {
@@ -583,7 +577,7 @@ const acoes = {
   area(a) { areaVista = a; document.querySelectorAll('.abas button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === a)); listarServicos(); filtrar(); },
   'quiz-voltar': () => { const q = anotarQuiz(); q.n = Math.max(0, (q.n || 0) - 1); guardarQuiz(q); return abrir(); },
   'quiz-todos': () => { document.querySelectorAll('[name=q-avisos]').forEach(x => { x.checked = true; }); ajustarQuiz(); },
-  'quiz-frase': (t, b) => { const c = $('#q-sobre'); c.value = (c.value.trim() + (c.value.trim() ? (/[.!?]$/.test(c.value.trim()) ? ' ' : '. ') : '') + t + '.').slice(0, 600); b.hidden = true; ajustarQuiz(); },
+  'quiz-frase': (t, b) => { const c = $('#q-sobre'); c.value = (c.value.trim() + (c.value.trim() ? (/[.!?]$/.test(c.value.trim()) ? ' ' : '. ') : '') + t + '.').slice(0, 1500); b.hidden = true; ajustarQuiz(); },
   'baixar-app': () => oferecerApp(),
   'modo-entrada': m => { emailLogin = $('#e-email').value.trim(); entrada = m; return abrir(); },
   'trocar-senha': () => ir('./?p=senha'),
@@ -591,18 +585,11 @@ const acoes = {
   async 'ativar-avisos'() { if (await ativarAvisos()) { await Promise.all([mostrarEstadoAvisos(), mostrarConvite()]); tocar(); dizer('Pronto! Os avisos estão ativados neste celular.'); } },
   async sair() { await desativarAvisos(); await sb.auth.signOut(); user = perfil = null; minhas = new Set(); proprios = new Set(); sessionStorage.removeItem('volta'); sessionStorage.removeItem('quiz'); await ir('./'); dizer('Você saiu da conta.'); },
   async 'excluir-conta'() {
-    if (!await perguntar('Excluir sua conta?', 'Seu perfil, foto, currículo, anúncios, candidaturas e conversas serão apagados. Não dá para desfazer.', 'Excluir tudo')) return;
-    if (perfil.curriculo) certo(await sb.storage.from('curriculos').remove([user.id + '/curriculo.pdf']));
-    if (perfil.empresa_curriculo) certo(await sb.storage.from('curriculos').remove([arquivoCv(user.id, 'pj')]));
+    if (!await perguntar('Excluir sua conta?', 'Seu perfil, foto, anúncios, candidaturas e conversas serão apagados. Não dá para desfazer.', 'Excluir tudo')) return;
     if (perfil.foto) certo(await sb.storage.from('fotos').remove([user.id + '/foto.jpg']));
     await rpc('excluir_minha_conta'); await acoes.sair(); dizer('Conta excluída.');
   },
-  async 'apagar-curriculo'(como) { certo(await sb.storage.from('curriculos').remove([arquivoCv(user.id, como)])); await rpc(como === 'pj' ? 'marcar_curriculo_empresa' : 'marcar_curriculo', { tem: false }); await carregarPerfil(); await abrir(); dizer('Currículo apagado.'); },
   async 'apagar-foto'() { certo(await sb.storage.from('fotos').remove([user.id + '/foto.jpg'])); await rpc('marcar_foto', { tem: false }); await carregarPerfil(); await abrir(); dizer('Foto apagada.'); },
-  async 'ver-curriculo'(id, b) {
-    const j = window.open('', '_blank'); // abre já no toque, senão o celular bloqueia
-    try { const u = certo(await sb.storage.from('curriculos').createSignedUrl(arquivoCv(id, b.dataset.como), 60)).signedUrl; if (j) { j.opener = null; j.location = u; } else location.href = u; } catch (e) { j?.close(); throw e; }
-  },
   async encerrar(id) { if (!await perguntar('Encerrar este anúncio?', 'Ele sai do site e não pode ser reaberto. Você continua vendo os candidatos.', 'Encerrar')) return; await rpc('encerrar_vaga', { qual: id }); await abrir(); dizer('Anúncio encerrado.'); },
   async contratar(id, b) {
     const { com, nome } = b.dataset;
