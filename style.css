@@ -103,3 +103,6 @@ footer{background:var(--brand);color:#fff;padding:24px max(4vw,16px)}footer p+p{
 summary{cursor:pointer;padding:8px 0;font-weight:600}
 body:has(.conversa) footer{display:none}
 .conversa:has(.convite:not([hidden])) #mensagens{height:max(180px,calc(100dvh - 520px))}
+.faixa-acordo:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;padding:10px 14px;background:var(--card);border-radius:14px}
+.acordo{align-self:stretch;text-align:center;padding:14px;border-radius:14px;background:light-dark(#e2f4e8,#173d2a);color:var(--ink)}.acordo small{color:var(--soft)}
+.verde,.botao.verde:hover{background:#15703a;color:#fff}#f-mensagem[hidden]{display:none}.conversa:has(#acordo:not([hidden])) #mensagens{height:max(180px,calc(100dvh - 510px))}
