@@ -73,8 +73,7 @@ footer{background:var(--brand);color:#fff;padding:24px max(4vw,16px)}footer p+p{
 .selo{align-self:start;background:#a32f10;color:#fff;font-weight:600;font-size:15px;border-radius:5px;padding:3px 10px}
 .planos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px 24px;margin:10px 0}.planos h3{font-size:22px;margin-top:6px}
 
-#instalar form{display:grid;gap:12px;justify-items:center;text-align:center}#instalar img{border-radius:20px}#instalar .acoes{justify-content:center}
-.tipos-aviso{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:0 12px}#instalar .acoes{flex-direction:column;align-items:stretch}
+.tipos-aviso{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:0 12px}
 .foto{width:88px;height:88px;border-radius:50%;object-fit:cover;border:2px solid var(--line)}
 .foto-campo{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.foto-campo label{flex:1;min-width:220px}
 .primeiro{border-top:1px solid var(--line);padding-top:16px;display:grid;gap:10px;justify-items:start}input[readonly]{opacity:.75}
@@ -85,7 +84,14 @@ footer{background:var(--brand);color:#fff;padding:24px max(4vw,16px)}footer p+p{
 .escolha:has(:checked){border-color:var(--sun);background:color-mix(in srgb,var(--sun) 14%,transparent)}.escolha input{flex:none;margin:0}.escolha b{display:block;font-size:19px}.desenho{font-size:30px;line-height:1}
 .grande{font-size:22px;padding:14px}.frases{display:flex;flex-wrap:wrap;gap:8px}.frases button{padding:8px 14px;border-radius:24px;font-size:16px}
 .quiz-botoes{display:flex;gap:10px}.quiz-botoes #q-ir{flex:1}.pronto{text-align:center}.festa{font-size:56px;line-height:1}.quiz-lista{display:grid;gap:10px}
-.baixar{margin-top:14px}@media (display-mode:standalone){.baixar,.quiz-lista [data-acao=baixar-app]{display:none}}
+/* instalar o app: sóbrio, em azul e branco */
+.baixar{margin-top:18px;max-width:560px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;padding:14px;border-radius:16px;background:#ffffff14}.baixar img,.inst-topo img{border-radius:14px;flex:none}.baixar>div{flex:1 1 180px}.baixar b,.baixar span{display:block}.baixar b{font-size:18px;line-height:1.25}.baixar span{color:#d5dcf5;font-size:16px}
+.baixar button{background:#fff;color:#0b1f5e;border-radius:12px;flex:1 0 auto}
+#instalar{border-radius:20px;width:min(420px,calc(100vw - 32px))}#instalar form{gap:18px}.inst-topo{display:flex;align-items:center;gap:14px}.inst-topo h2{font:700 22px/1.2 Barlow,Arial,sans-serif}
+#inst-texto{list-style:none;margin:0;padding:0;display:grid;gap:14px}#inst-texto li{display:flex;align-items:center;gap:12px;line-height:1.35}#inst-texto svg{flex:none;width:26px;height:26px;fill:none;stroke:light-dark(#0b1f5e,#a9bcff);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#instalar .acoes{flex-direction:column;align-items:stretch;gap:6px}#instalar button{border-radius:12px;min-height:52px;background:light-dark(#0b1f5e,#fff);color:light-dark(#fff,#0b1f5e)}#instalar #inst-ok:not([hidden])+#inst-avisos{background:none;color:var(--ink);border:1px solid var(--line)}#instalar .claro{background:none;border:0;color:var(--soft)}
+@media(max-width:720px){#instalar[open]{margin:auto 0 0;width:100%;max-width:none;border-radius:22px 22px 0 0;padding-bottom:max(18px,env(safe-area-inset-bottom));animation:subir .22s ease-out}}@keyframes subir{from{transform:translateY(40px);opacity:0}}@media(prefers-reduced-motion:reduce){#instalar[open]{animation:none}}
+@media (display-mode:standalone){.baixar,.quiz-lista [data-acao=baixar-app]{display:none}}
 .novas{display:inline-block;min-width:22px;padding:0 6px;border-radius:11px;background:#c8321a;color:#fff;font:700 14px/22px Barlow,Arial,sans-serif;text-align:center}
 #menu a{position:relative}#menu .novas{position:absolute;top:2px;left:calc(50% + 6px)}
 .conversa{max-width:760px;margin:0 auto;display:grid;gap:12px}.conversa-topo{display:flex;align-items:center;gap:12px}.conversa-topo>div{flex:1}.conversa-topo h1{font-size:26px}.conversa-topo .botao,.conversa-topo button{padding:8px 14px;font-size:16px}

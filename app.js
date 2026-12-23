@@ -50,6 +50,20 @@ async function avisoDoAparelho() { // a inscrição deste celular, se houver
   if (LOCAL) return localStorage.getItem('aviso-teste');
   try { const reg = await navigator.serviceWorker.getRegistration(); return await reg?.pushManager.getSubscription() || null; } catch { return null; }
 }
+// som curto do QuemPode quando chega aviso com o app aberto (com o app fechado, quem toca é o celular)
+let audio;
+document.addEventListener('pointerdown', () => { // o navegador só libera som depois do primeiro toque
+  try { audio ||= new AudioContext(); if (audio.state === 'suspended') audio.resume(); } catch { }
+});
+function tocar() {
+  if (audio?.state !== 'running') return;
+  [[659.25, 0], [880, .11], [1318.5, .22]].forEach(([nota, quando]) => [[1, .16], [2, .04]].forEach(([vezes, volume]) => {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + quando;
+    o.frequency.value = nota * vezes; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(volume, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .7);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .75);
+  }));
+}
+navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.chegou) { tocar(); atualizarNovas(); if ($('#mensagens')) buscarMensagens().catch(() => { }); } });
 async function ativarAvisos() {
   if (LOCAL) { // teste no computador: finge um celular
     const endpoint = 'https://teste.local/' + crypto.randomUUID();
@@ -77,13 +91,14 @@ function oferecerApp() {
   const trabalha = perfil && podeAvisar();
   if (instalado() && !trabalha) return;
   const d = $('#instalar'), ios = ehIphone();
-  $('#inst-t').textContent = instalado() ? 'Ative os avisos' : 'Baixe o app QuemPode';
+  $('#inst-t').textContent = instalado() ? 'Ative os avisos' : 'QuemPode no seu celular';
   $('#inst-texto').hidden = instalado();
   $('#inst-avisos').hidden = !trabalha;
   $('#inst-ok').hidden = !pedidoInstalar || instalado();
-  $('#inst-como').textContent = instalado() ? 'Você fica sabendo na hora quando chegar mensagem ou trabalho novo.' : pedidoInstalar ? 'É grátis e ocupa pouco espaço.' : ios
+  $('#inst-como').textContent = instalado() ? 'Você fica sabendo na hora quando chegar mensagem ou trabalho novo.' : pedidoInstalar ? '' : ios
     ? 'No Safari, toque no botão Compartilhar (o quadrado com a seta) e depois em "Adicionar à Tela de Início".'
     : 'No menu do navegador (os três pontinhos ⋮), toque em "Instalar aplicativo" ou "Adicionar à tela inicial".';
+  $('#inst-como').hidden = !$('#inst-como').textContent;
   d.querySelector('.claro').textContent = pedidoInstalar || trabalha ? 'Agora não' : 'Entendi';
   d.showModal();
 }
@@ -522,7 +537,7 @@ const acoes = {
   'modo-entrada': m => { emailLogin = $('#e-email').value.trim(); entrada = m; return abrir(); },
   'trocar-senha': () => ir('./?p=senha'),
   'outro-email': () => { emailCodigo = ''; return abrir(); },
-  async 'ativar-avisos'() { if (await ativarAvisos()) { await Promise.all([mostrarEstadoAvisos(), mostrarConvite()]); dizer('Pronto! Os avisos estão ativados neste celular.'); } },
+  async 'ativar-avisos'() { if (await ativarAvisos()) { await Promise.all([mostrarEstadoAvisos(), mostrarConvite()]); tocar(); dizer('Pronto! Os avisos estão ativados neste celular.'); } },
   async sair() { await desativarAvisos(); await sb.auth.signOut(); user = perfil = null; minhas = new Set(); sessionStorage.removeItem('volta'); sessionStorage.removeItem('quiz'); await ir('./'); dizer('Você saiu da conta.'); },
   async 'excluir-conta'() {
     if (!await perguntar('Excluir sua conta?', 'Seu perfil, foto, currículo, anúncios, candidaturas e conversas serão apagados. Não dá para desfazer.', 'Excluir tudo')) return;
@@ -553,7 +568,7 @@ document.addEventListener('click', async e => {
   if (e.target.closest('nav a[href*="p=entrar"]')) { sessionStorage.removeItem('motivo'); sessionStorage.removeItem('volta'); }
   if (e.target.closest('#inst-ok')) return instalarApp();
   const ia = e.target.closest('#inst-avisos');
-  if (ia) { ia.disabled = true; try { if (await ativarAvisos()) { $('#instalar').close(); dizer('Pronto! Os avisos estão ativados neste celular.'); } } catch (x) { console.warn(x); dizer(traduzir(x)); } finally { ia.disabled = false; } return; }
+  if (ia) { ia.disabled = true; try { if (await ativarAvisos()) { $('#instalar').close(); tocar(); dizer('Pronto! Os avisos estão ativados neste celular.'); } } catch (x) { console.warn(x); dizer(traduzir(x)); } finally { ia.disabled = false; } return; }
   const b = e.target.closest('[data-acao]');
   if (b) { if (b.disabled) return; b.disabled = true; try { await acoes[b.dataset.acao](b.dataset.id, b); } catch (x) { console.warn(x); dizer(traduzir(x)); } finally { b.disabled = false; } return; }
   const a = e.target.closest('a[href^="./"]');
