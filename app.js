@@ -113,6 +113,39 @@ function codigoPix({ chave, nome, falta, codigo }) {
   let r = 0xFFFF; for (const x of t) { r ^= x.charCodeAt(0) << 8; for (let i = 0; i < 8; i++) r = (r & 0x8000 ? r << 1 ^ 0x1021 : r << 1) & 0xFFFF; }
   return t + r.toString(16).toUpperCase().padStart(4, '0');
 }
+// planos mensais para empresas: a mesma tabela do banco
+const PLANOS = { basico: { nome: 'Básico', valor: 29.9, itens: ['Selo de empresa verificada', 'Até 5 anúncios por mês'] }, pro: { nome: 'Profissional', valor: 59.9, itens: ['Selo de empresa verificada', 'Até 15 anúncios por mês', '3 anúncios urgentes por mês', 'Página da empresa com todas as vagas', 'Logo na tela inicial do app'] } };
+const diaMes = d => new Date(d).toLocaleDateString('pt-BR'), diasAte = d => Math.ceil((new Date(d) - Date.now()) / 864e5);
+const botoesPix = p => `<p class="valor-pix">${dinheiro(p.falta)}</p><p>Copie o código e cole no app do seu banco, em Pix Copia e Cola. Quem recebe: <b>${esc(p.nome)}</b>.</p><button type="button" data-acao="copiar-pix" data-id="${esc(codigoPix(p))}">Copiar código Pix</button><details><summary>Ver o código</summary><p class="codigo-pix">${esc(codigoPix(p))}</p></details>`;
+function verPlanos(e) {
+  const l = e.plano || {}, vale = l.ativo, atual = PLANOS[l.plano], pg = l.pagamento, max = { basico: [5, 0], pro: [15, 3] }[l.plano], perto = vale && diasAte(l.ate) <= 5;
+  const situacao = vale ? `<div class="analise"><b>Plano ${atual.nome} ativo até ${diaMes(l.ate)}</b><p>${GRATIS ? 'Grátis no lançamento.' : `Usados neste mês do plano: ${l.usados} de ${max[0]} anúncios${max[1] ? ` e ${l.urgentes} de ${max[1]} urgentes` : ''}. Depois disso, você paga só os anúncios a mais.`}</p>${e.estado === 'conferida' ? '' : '<p>O selo aparece quando a empresa for conferida.</p>'}</div>` : l.plano ? `<div class="recusado"><b>Seu plano ${atual.nome} venceu em ${diaMes(l.ate)}</b><p>Seus anúncios continuam no ar, sem o selo de verificada.</p></div>` : '';
+  const pix = pg ? `<div class="pagar"><b>Plano ${PLANOS[l.pedido].nome}, 30 dias</b>${pg.avisou ? '<p>Estamos conferindo seu pagamento. O plano começa assim que ele for confirmado.</p>' : `${botoesPix(pg)}<button type="button" class="claro" data-acao="paguei-plano">Já paguei</button><button type="button" class="link" data-acao="plano" data-id="">Desistir</button>`}</div>` : '';
+  const botao = k => GRATIS ? vale && k === l.plano ? (perto ? 'Renovar grátis' : '') : 'Usar grátis' : vale && k === l.plano && !perto && !l.gratis ? '' : k === l.plano ? 'Renovar' : 'Assinar';
+  const travado = GRATIS && vale && !l.gratis; // pagou e depois a cobrança foi desligada: continua valendo o que pagou
+  return `<section class="cartao planos-emp" id="planos"><h2>Planos para empresas</h2>${situacao}${pix}${pg || travado ? '' : `<div class="dupla">${Object.entries(PLANOS).map(([k, p]) => `<article><h3>${p.nome}</h3><p class="valor-pix">${dinheiro(p.valor)}<small> por mês</small></p>${GRATIS ? '<p class="bom">Grátis no lançamento</p>' : ''}<ul>${p.itens.map(i => `<li>${i}</li>`).join('')}</ul>${botao(k) ? `<button type="button" class="${k === 'pro' ? '' : 'claro'}" data-acao="plano" data-id="${k}">${botao(k)}</button>` : '<p class="fraco">Seu plano atual</p>'}</article>`).join('')}</div>`}
+    <p class="fraco">O plano vale 30 dias e não renova sozinho: nada é cobrado sem você pedir. Sem plano, você paga por anúncio.</p></section>`;
+}
+// logos das empresas: vêm uma vez só e ficam na memória enquanto o app está aberto
+const LOGOS = new Map();
+const logo = (codigo, nome) => codigo ? `<img class="logo" alt="Logo de ${esc(nome)}" data-marca="${esc(codigo)}" ${LOGOS.get(codigo) ? `src="${esc(LOGOS.get(codigo))}"` : 'hidden'}>` : '';
+async function mostrarLogos() {
+  const faltam = [...new Set([...document.querySelectorAll('img[data-marca]')].map(i => i.dataset.marca))].filter(c => !LOGOS.has(c));
+  try { for (let i = 0; i < faltam.length; i += 60) { const lote = faltam.slice(i, i + 60); for (const m of await rpc('marcas', { codigos: lote })) LOGOS.set(m.codigo, m.logo); } } catch (e) { console.warn(e); }
+  document.querySelectorAll('img[data-marca][hidden]').forEach(i => { const u = LOGOS.get(i.dataset.marca); if (u) { i.src = u; i.hidden = false; } });
+}
+// a logo inteira, sem cortar, em fundo branco e bem leve
+let logoNova = '';
+async function prepararLogo(arquivo) {
+  const u = URL.createObjectURL(arquivo), i = new Image();
+  try {
+    i.src = u; await i.decode();
+    const t = 240, c = document.createElement('canvas'), x = c.getContext('2d'), k = Math.min(t / i.naturalWidth, t / i.naturalHeight), l = i.naturalWidth * k, a = i.naturalHeight * k; c.width = c.height = t;
+    x.fillStyle = '#fff'; x.fillRect(0, 0, t, t); x.imageSmoothingQuality = 'high'; x.drawImage(i, (t - l) / 2, (t - a) / 2, l, a);
+    for (const q of [.88, .75, .6, .4]) { const d = c.toDataURL('image/jpeg', q); if (d.length <= 60000) return d; }
+    return '';
+  } catch { return ''; } finally { URL.revokeObjectURL(u); }
+}
 const pagar = v => {
   const p = v.pagamento;
   if (v.inicio && v.inicio < hoje()) return '<div class="recusado"><b>A data de início já passou</b><p>Edite o anúncio com uma data nova antes de pagar.</p></div>';
@@ -198,9 +231,10 @@ const ramo = v => esc(v.tipo) + (v.servico ? ': ' + esc(v.servico) : '');
 const inclui = v => [v.almoco && 'almoço', v.transporte && 'transporte'].filter(Boolean).join(' e ');
 const selo = v => v.urgente ? '<span class="selo">Urgente</span>' : '';
 const doc = c => c.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5');
-const conferida = v => v.empresa ? ' <span class="conferida">Empresa conferida</span>' : '';
-const convite = () => '<section class="cartao para-empresa"><div><h2>Tem uma empresa?</h2><p>Cadastre com o CNPJ. A gente busca os dados na Receita, e seus anúncios ganham o selo de empresa conferida.</p></div><a class="botao" href="./?p=empresa">Cadastrar empresa</a></section>';
-const resumo = v => `${selo(v)}<h3><a href="./?vaga=${esc(v.id)}">${esc(v.titulo)}</a></h3>${preco(v)}${v.forma === 'rapido' ? `<p class="curto">${esc(v.detalhes)}</p>` : ''}<p>${esc(v.lugar)}. ${quando(v)}.</p><p class="fraco">${ramo(v)}.</p><p class="fraco">${esc(v.quem)}${conferida(v)}${inclui(v) ? '. Inclui ' + inclui(v) : ''}.</p>${v.total ? `<p class="fraco"><b>${candidatos(v.total)}.</b></p>` : ''}`;
+const conferida = v => v.empresa ? ' <span class="conferida">Empresa verificada</span>' : '';
+const quemAnuncia = v => `<div class="de-quem">${logo(v.marca, v.quem)}<p>${v.pagina ? `<a href="./?p=marca&id=${esc(v.marca)}">${esc(v.quem)}</a>` : esc(v.quem)}${conferida(v)}</p></div>`;
+const convite = () => '<section class="cartao para-empresa"><div><h2>Tem uma empresa?</h2><p>Cadastre com o CNPJ. Seus anúncios saem com a sua logo e, no plano mensal, com o selo de empresa verificada.</p></div><a class="botao" href="./?p=empresa">Cadastrar empresa</a></section>';
+const resumo = v => `${selo(v)}<h3><a href="./?vaga=${esc(v.id)}">${esc(v.titulo)}</a></h3>${preco(v)}${v.forma === 'rapido' ? `<p class="curto">${esc(v.detalhes)}</p>` : ''}<p>${esc(v.lugar)}. ${quando(v)}.</p><p class="fraco">${ramo(v)}.</p>${inclui(v) ? `<p class="fraco">Inclui ${inclui(v)}.</p>` : ''}${quemAnuncia(v)}${v.total ? `<p class="fraco"><b>${candidatos(v.total)}.</b></p>` : ''}`;
 const candidatos = n => n ? plural(n, 'pessoa já se candidatou', 'pessoas já se candidataram') : 'Ninguém se candidatou ainda. Seja o primeiro';
 const zap = (numero, texto) => `https://wa.me/${numero ? '55' + numero : ''}?text=${encodeURIComponent(texto)}`;
 const enderecoVaga = v => `${location.origin}${location.pathname}?vaga=${v.id}`;
@@ -284,7 +318,7 @@ function verPerfil(p) {
     ${trab && p.sobre ? `<p class="texto">${esc(p.sobre)}</p>` : ''}${falta.length ? `<p class="dica-perfil">Complete seu perfil para ser mais escolhido. Falta: ${falta.join(', ').replace(/, ([^,]*)$/, ' e $1')}.</p>` : ''}
     <a class="botao" href="./?p=perfil&editar=1">Editar perfil</a></section>
     <section class="cartao"><h2>Seus dados</h2><dl class="dados">${linha('WhatsApp', esc(fone(p.whatsapp)), 'Só aparece depois de fechar uma contratação.')}${linha('E-mail', esc(user.email || ''))}${trab ? linha('Trabalhos que você quer', (p.avisos || []).length ? `<span class="chips">${p.avisos.map(a => `<span>${esc(a)}</span>`).join('')}</span>` : 'Nenhum escolhido') : ''}${trab && p.como_empresa ? linha('Empresa', esc(p.empresa_nome), esc(p.empresa_sobre)) : ''}</dl></section>
-    <section class="cartao"><h2>Empresa</h2><p class="fraco">Tem CNPJ? Cadastre sua empresa e ganhe o selo de empresa conferida.</p><a class="botao claro" href="./?p=empresa">Minha empresa</a></section>
+    <section class="cartao"><h2>Empresa</h2><p class="fraco">Tem CNPJ? Cadastre sua empresa, coloque a logo e conheça os planos mensais.</p><a class="botao claro" href="./?p=empresa">Minha empresa</a></section>
     <section class="cartao"><h2>Avisos neste celular</h2><p class="fraco" id="p-avisos-estado"></p><button type="button" data-acao="ativar-avisos" hidden>Ativar avisos</button></section>
     <section class="cartao conta"><h2>Conta</h2><button type="button" data-acao="trocar-senha">Trocar senha</button><button type="button" data-acao="sair">Sair da conta</button><button type="button" class="perigo" data-acao="excluir-conta">Excluir minha conta</button></section></div>`, () => { mostrarEstadoAvisos(); mostrarFotos(); }];
 }
@@ -294,7 +328,8 @@ let achada; // empresa que acabou de ser buscada na Receita e ainda não foi sal
 const telas = {
   async inicio() {
     cabecalho('QuemPode: empregos e diárias em Costa Marques, RO', 'QuemPode: empregos e diárias em Costa Marques, Rondônia: limpeza, babá, construção, comércio e roça. Candidate-se de graça.');
-    [vagas] = await Promise.all([rpc('vagas_abertas'), carregarAreas(), carregarProprios()]);
+    let destaque; [vagas, , , destaque] = await Promise.all([rpc('vagas_abertas'), carregarAreas(), carregarProprios(), rpc('empresas_destaque').catch(e => { console.warn(e); return []; })]);
+    destaque.forEach(e => LOGOS.set(e.codigo, e.logo));
     if (!areas.some(a => a.area === areaVista)) areaVista = servicoVisto = '';
     return [`<div class="hero"><div class="hero-texto"><h1>Encontre quem faz ou quem precisa</h1><p>Limpeza, babá, obra, comércio e roça. Quem quer trabalhar se candidata <b class="risco">de graça.</b></p>
       <form id="f-busca" class="busca-grande" role="search"><label class="campo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg><input id="busca" type="search" placeholder="O que você precisa?" aria-label="O que você precisa?"></label><span class="cidade"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>Costa Marques, RO</span><button>Buscar<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></form></div><img src="rua.svg?v=3" alt=""></div>
@@ -302,6 +337,7 @@ const telas = {
         <div class="segmento" role="group" aria-label="Tipo de anúncio">${[['', 'Tudo'], ...Object.entries(FORMAS).map(([k, f]) => [k, f[1]])].map(([k, t]) => `<button type="button" data-acao="forma" data-id="${k}" aria-pressed="${k === formaVista}">${t}</button>`).join('')}</div>
         <div class="tijolos" role="group" aria-label="Área do serviço">${areas.map(({ area: a }) => `<button type="button" data-acao="area" data-id="${esc(a)}" aria-pressed="${a === areaVista}">${figura(a)}</button>`).join('')}</div>
         <div class="abas" id="f-servicos" role="group" aria-label="Serviço"></div></section>
+      ${destaque.length ? `<section class="vitrine"><h2>Empresas em destaque</h2><div>${destaque.map(e => `<a href="./?p=marca&id=${esc(e.codigo)}">${logo(e.codigo, e.nome)}<span>${esc(e.nome)}</span></a>`).join('')}</div></section>` : ''}
       <div class="topo"><h2 id="titulo-lista"></h2><p class="fraco" id="conta" aria-live="polite"></p><button type="button" class="link" id="limpar" data-acao="limpar-filtros">Limpar filtros</button></div>
       <div class="grade" id="lista"></div>${convite()}`, () => { listarServicos(); filtrar(); }];
   },
@@ -317,7 +353,7 @@ const telas = {
       jobLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', addressLocality: 'Costa Marques', addressRegion: 'RO', addressCountry: 'BR' } },
       ...(v.valor != null && v.cobranca !== 'servico' && { baseSalary: { '@type': 'MonetaryAmount', currency: 'BRL', value: { '@type': 'QuantitativeValue', value: Number(v.valor), unitText: { hora: 'HOUR', dia: 'DAY', mes: 'MONTH' }[v.cobranca] } } }) });
     return [`<article class="estreito cartao">${selo(v)}<h1>${esc(v.titulo)}</h1>${preco(v)}<p>${esc(v.lugar)}. ${quando(v)}.</p>${v.forma === 'rapido' ? '' : `<p>${inclui(v) ? 'Inclui ' + inclui(v) + '.' : 'Almoço e transporte não incluídos.'}</p>`}
-      ${v.detalhes ? `<p class="texto">${esc(v.detalhes)}</p>` : ''}<p class="fraco">Anunciado por ${esc(v.quem)}${conferida(v)}. ${ramo(v)}.</p><p><b>${candidatos(v.total)}.</b></p>
+      ${v.detalhes ? `<p class="texto">${esc(v.detalhes)}</p>` : ''}<p class="fraco">${ramo(v)}. Anunciado por:</p>${quemAnuncia(v)}<p><b>${candidatos(v.total)}.</b></p>
       ${proprios.has(v.id) ? '<p class="bom">Este anúncio é seu.</p><a class="botao" href="./?p=meus">Ver candidatos</a>' : minhas.has(v.id) ? `<p class="bom">Você já se candidatou. Combine tudo pela conversa. O WhatsApp é liberado se você for contratado.</p>${botaoConversa(v.id, user.id, 0)}` : `<form id="f-candidatar" class="largo-p" data-id="${esc(v.id)}">${perfil?.como_empresa ? `<fieldset><legend>Como quer se candidatar?</legend><label class="marcar"><input type="radio" name="como" value="pf" checked>Pessoa física: ${esc(perfil.nome)}</label><label class="marcar"><input type="radio" name="como" value="pj">Empresa: ${esc(perfil.empresa_nome)}</label></fieldset>` : ''}<label>${v.forma === 'rapido' ? 'Mande uma mensagem<small>Diga quando pode ir e quanto cobra, ou pergunte o que precisar. Depois vocês combinam no chat.</small>' : `Conte sua experiência para ${v.forma === 'emprego' ? 'esta vaga' : 'este serviço'}<small>Com o que já trabalhou, há quanto tempo e quando pode começar. A descrição do seu perfil vai junto.</small>`}<textarea id="c-msg" rows="5" maxlength="1000" placeholder="${v.forma === 'rapido' ? 'Ex.: Posso ir hoje à tarde. Cobro R$ 80 e levo as ferramentas.' : 'Ex.: Já fiz esse serviço por dois anos. Tenho as ferramentas e posso começar amanhã cedo.'}"></textarea></label><p class="fraco">Só quem anunciou vai ver seu nome, foto, sexo, idade e descrição. Seu WhatsApp e e-mail só aparecem se você for contratado.</p><button>${v.forma === 'emprego' ? 'Quero esta vaga' : 'Quero esse serviço'}</button></form>`}
       <div class="acoes">${compartilhar(v)}${proprios.has(v.id) ? '' : `<button class="claro" data-acao="denunciar" data-id="${esc(v.id)}">Denunciar</button>`}</div></article>`];
   },
@@ -366,19 +402,26 @@ const telas = {
         <label class="todo" data-ver="trabalhar-pj">Fale sobre a empresa (se quiser)<small>Serviços que faz e trabalhos que já entregou.</small><textarea id="p-emp-sobre" rows="6" maxlength="1500" placeholder="Ex.: Fazemos pintura e pequenas reformas há cinco anos.">${esc(p.empresa_sobre)}</textarea></label></section>
       <div class="acoes"><button>Salvar</button><a class="botao claro" href="./?p=perfil">Cancelar</a></div></form>`, () => { ajustarPerfil(); mostrarFotos(); }];
   },
+  async marca(id) {
+    const e = id && await rpc('pagina_empresa', { qual: id });
+    if (!e) { cabecalho('Empresa', 'Página da empresa.'); return [`<div class="estreito">${vazio('Esta página não está disponível.', './', 'Ver vagas abertas')}</div>`]; }
+    cabecalho(`${e.nome} em Costa Marques, RO | QuemPode`, `Vagas e serviços de ${e.nome}.`, '?p=marca&id=' + e.codigo); LOGOS.set(e.codigo, e.logo);
+    return [`<section class="cartao marca-topo">${logo(e.codigo, e.nome)}<div><h1>${esc(e.nome)}</h1><span class="conferida">Empresa verificada</span>${e.atividade ? `<p class="fraco">${esc(e.atividade)}</p>` : ''}${e.cidade ? `<p class="fraco">${esc(e.cidade)}</p>` : ''}</div></section>
+      <section class="secao"><h2>Vagas abertas</h2>${e.vagas.length ? `<div class="grade">${e.vagas.map(v => `<article class="cartao">${resumo(v)}<div class="acoes"><a class="botao" href="./?vaga=${esc(v.id)}">Ver anúncio</a></div></article>`).join('')}</div>` : vazio('Esta empresa não tem vaga aberta agora.', './', 'Ver outras vagas')}</section>`];
+  },
   async empresa() {
-    cabecalho('Minha empresa', 'Cadastre sua empresa com o CNPJ.');
+    cabecalho('Minha empresa', 'Cadastre sua empresa com o CNPJ.'); await carregarAreas(); logoNova = '';
     const e = achada ? { cnpj: achada.cnpj, dados: achada, nome: achada.fantasia || achada.razao, telefone: achada.telefone, email: achada.email, nova: true } : await rpc('minha_empresa');
     if (!e) return [`<form id="f-cnpj" class="form estreito"><h1 class="todo">Cadastrar empresa</h1><p class="todo">Digite o CNPJ. A gente busca o nome, o endereço, o telefone e o e-mail na Receita. MEI também pode.</p>
       <label class="todo">CNPJ<input id="n-cnpj" class="grande" required minlength="14" maxlength="18" autocomplete="off" autocapitalize="characters" placeholder="00.000.000/0000-00"></label><button class="todo">Buscar empresa</button></form>`, () => $('#n-cnpj').focus()];
     const d = e.dados, linha = (nome, valor) => valor ? `<div><dt>${nome}</dt><dd>${esc(valor)}</dd></div>` : '', ativa = d.situacao === 'ATIVA';
-    const estado = e.nova ? '' : { analise: '<div class="analise"><b>Em conferência</b><p>Vamos confirmar que a empresa é sua. Você já pode anunciar com o nome dela.</p></div>', conferida: '<p class="bom">Empresa conferida. O selo aparece nos anúncios feitos com o nome dela.</p>', recusada: `<div class="recusado"><b>Cadastro não aprovado</b><p class="texto">${esc(e.motivo || 'Não conseguimos confirmar que a empresa é sua.')}</p><p>Corrija os dados e envie de novo.</p></div>` }[e.estado];
+    const estado = e.nova ? '' : { analise: '<div class="analise"><b>Em conferência</b><p>Vamos confirmar que a empresa é sua. Você já pode anunciar com o nome dela.</p></div>', conferida: `<p class="bom">Cadastro aprovado. A logo aparece nos anúncios feitos com o nome dela.${e.plano?.ativo ? ' O selo de verificada também.' : ''}</p>`, recusada: `<div class="recusado"><b>Cadastro não aprovado</b><p class="texto">${esc(e.motivo || 'Não conseguimos confirmar que a empresa é sua.')}</p><p>Corrija os dados e envie de novo.</p></div>` }[e.estado];
     return [`<div class="perfil estreito"><section class="cartao"><h1>${esc(e.nome)}</h1>${estado}<h2>Dados da Receita</h2><dl class="dados">${linha('CNPJ', doc(e.cnpj))}${linha('Razão social', d.razao)}${linha('Nome fantasia', d.fantasia)}${linha('Situação', d.situacao[0] + d.situacao.slice(1).toLowerCase())}${linha('Atividade', d.atividade)}${linha('Endereço', d.endereco)}${linha('Cidade', d.cidade)}</dl></section>
-      ${ativa ? `<form id="f-empresa" class="form" data-id="${esc(e.cnpj)}"><h2 class="todo">Contato e nome no app</h2><label class="todo">Nome que aparece nos anúncios<input id="n-nome" required minlength="2" maxlength="60" value="${esc(e.nome.slice(0, 60))}"></label>
+      ${ativa ? `<form id="f-empresa" class="form" data-id="${esc(e.cnpj)}"><h2 class="todo">Logo, nome e contato</h2><div class="todo foto-campo"><img id="n-logo-ver" class="logo grande" alt="Logo da empresa" ${e.logo ? `src="${esc(e.logo)}"` : 'hidden'}><div><label class="botao claro" for="n-logo">${e.logo ? 'Trocar logo' : 'Colocar logo'}</label><input id="n-logo" class="escondido" type="file" accept="image/*"><small>Obrigatória. Não tem logo? Use uma foto da fachada.</small></div></div><label class="todo">Nome que aparece nos anúncios<input id="n-nome" required minlength="2" maxlength="60" value="${esc(e.nome.slice(0, 60))}"></label>
         <label>Telefone da empresa<input id="n-tel" type="tel" required maxlength="20" value="${esc(e.telefone ? fone(e.telefone) : '')}"></label><label>E-mail da empresa<input id="n-email" type="email" required maxlength="120" value="${esc(e.email)}"></label>
-        <p class="fraco todo">Nos anúncios aparece só o nome. CNPJ, endereço, telefone e e-mail ficam com você e com o responsável pelo app, que confere o cadastro.</p>
+        <p class="fraco todo">Nos anúncios aparecem só o nome e a logo. Trocar um dos dois passa por nova conferência. CNPJ, endereço, telefone e e-mail ficam com você e com o responsável pelo app, que confere o cadastro.</p>
         ${e.nova ? '<label class="marcar todo"><input type="checkbox" required><span>Sou responsável por esta empresa ou tenho autorização para cadastrar.</span></label>' : ''}<button class="todo">${e.nova ? 'Cadastrar empresa' : 'Salvar'}</button></form>` : '<div class="recusado"><b>Este CNPJ não está ativo na Receita</b><p>Só empresas ativas podem se cadastrar.</p></div>'}
-      <section class="cartao conta">${e.nova ? '<button type="button" data-acao="outro-cnpj">Buscar outro CNPJ</button>' : '<a class="botao" href="./?p=anunciar">Anunciar pela empresa</a><button type="button" class="perigo" data-acao="excluir-empresa">Excluir empresa</button>'}</section></div>`];
+      ${e.nova || e.estado === 'recusada' ? '' : verPlanos(e)}<section class="cartao conta">${e.nova ? '<button type="button" data-acao="outro-cnpj">Buscar outro CNPJ</button>' : '<a class="botao" href="./?p=anunciar">Anunciar pela empresa</a><button type="button" class="perigo" data-acao="excluir-empresa">Excluir empresa</button>'}</section></div>`];
   },
   async pronto() {
     cabecalho('Cadastro pronto', 'Seu cadastro está pronto.');
@@ -417,13 +460,14 @@ const telas = {
   },
   async meus() {
     cabecalho('Meus anúncios e candidaturas', 'Seus anúncios e candidaturas.');
-    const [an, ca] = await Promise.all([rpc('minhas_vagas'), rpc('minhas_candidaturas')]);
+    const [an, ca, emp] = await Promise.all([rpc('minhas_vagas'), rpc('minhas_candidaturas'), rpc('minha_empresa')]), pl = emp?.plano;
+    const vence = pl?.plano && !pl.pedido && diasAte(pl.ate) <= 5 ? `<div class="analise aviso-plano"><b>${pl.ativo ? `Seu plano vence em ${diaMes(pl.ate)}` : 'Seu plano da empresa venceu'}</b><p>Renove para manter o selo de empresa verificada.</p><a class="botao claro" href="./?p=empresa">Ver planos</a></div>` : '';
     const estado = v => v.estado === 'analise' ? '<div class="analise"><b>Em análise</b><p>A resposta sai dentro de 15 a 30 minutos.</p></div>' : v.estado === 'pagamento' ? pagar(v) : v.estado === 'recusada' ? `<div class="recusado"><b>Anúncio não aprovado</b><p class="texto">${esc(v.motivo || 'Confira as regras de uso.')}</p><p>Corrija e envie de novo.</p></div>` : v.no_ar ? `<p class="bom">No ar${v.inicio ? '' : ' até ' + new Date(v.ate).toLocaleDateString('pt-BR')}</p>` : v.estado === 'encerrada' ? `<p class="${contratados(v) ? 'bom' : 'fraco'}">${contratados(v) ? 'Contratação fechada. O anúncio saiu do ar.' : 'Encerrado'}</p>` : '<p class="fraco">Fora do ar: a data ou o prazo acabou. Edite para anunciar de novo.</p>';
     const contratados = v => v.candidatos.filter(c => c.contratado).length, podeContratar = v => ['aberta', 'encerrada'].includes(v.estado) && contratados(v) < v.pessoas;
     const pessoa = (c, v) => `<div class="pessoa"><div class="ficha">${avatar(c.id, c.empresa || c.nome, c.foto)}<div><h4>${esc(c.empresa || c.nome)}</h4><p class="fraco">${c.empresa ? `Empresa. Responsável: ${esc(c.nome)}` : sexoIdade(c.sexo, c.idade) || 'Pessoa física'}</p>${c.contratado ? '<p class="bom">Contratado</p>' : ''}</div></div>${c.mensagem ? `<p class="recado texto">${esc(c.mensagem)}</p>` : ''}${c.sobre ? `<p class="texto">${esc(c.sobre)}</p>` : ''}${c.whatsapp ? `<p class="fraco">${esc(fone(c.whatsapp))}${c.email ? `<br>${esc(c.email)}` : ''}</p>` : ''}<div class="acoes">${botaoConversa(v.id, c.id, c.novas, true)}${c.contratado ? botaoZap(c.whatsapp, c.nome, v.titulo) : podeContratar(v) ? botaoContratar(v.id, c.id, c.empresa || c.nome) : ''}</div></div>`;
     const A = `<section class="secao"><h2>Meus anúncios</h2>${an.length ? `<div class="grade">${an.map(v => `<article class="cartao"><h3>${esc(v.titulo)}</h3>${estado(v)}<p>${esc(v.lugar)}. ${quando(v)}.</p><p><b>${plural(v.candidatos.length, 'candidato', 'candidatos')}${v.pessoas > 1 && contratados(v) ? `, ${contratados(v)} de ${v.pessoas} contratados` : ''}</b></p>${v.candidatos.map(c => pessoa(c, v)).join('')}${v.estado === 'encerrada' || v.pagamento?.avisou ? '' : `<div class="acoes">${v.no_ar ? compartilhar(v) : ''}<a class="botao${v.estado === 'recusada' ? '' : ' claro'}" href="./?p=anunciar&id=${esc(v.id)}">${v.estado === 'recusada' ? 'Corrigir anúncio' : 'Editar'}</a><button class="claro" data-acao="encerrar" data-id="${esc(v.id)}">Encerrar</button></div>`}</article>`).join('')}</div>` : vazio('Você ainda não anunciou nenhum serviço.', './?p=anunciar', 'Anunciar')}</section>`;
     const K = `<section class="secao"><h2>Minhas candidaturas</h2>${ca.length ? `<div class="grade">${ca.map(v => `<article class="cartao">${resumo(v)}<p class="${v.no_ar || v.contratado ? 'bom' : 'fraco'}">${v.contratado ? '🎉 Parabéns, você foi contratado!' : v.no_ar ? 'Candidatura enviada' + (v.como === 'pj' ? ' como empresa' : '') : 'Vaga fora do ar'}</p><div class="acoes">${v.contratado ? botaoZap(v.whatsapp, v.quem, v.titulo) : ''}${botaoConversa(v.id, user.id, v.novas, v.contratado)}${v.contratado ? '' : `<button class="claro" data-acao="desistir" data-id="${esc(v.id)}">Retirar candidatura</button>`}</div></article>`).join('')}</div>` : vazio('Você ainda não se candidatou a nenhuma vaga.', './', 'Ver vagas abertas')}</section>`;
-    return [`<h1>Meus anúncios e candidaturas</h1>${an.length || ca.length ? CONVITE : ''}${perfil.papel === 'contratar' ? A + K : K + A}`, () => { mostrarFotos(); mostrarConvite(); }];
+    return [`<h1>Meus anúncios e candidaturas</h1>${vence}${an.length || ca.length ? CONVITE : ''}${perfil.papel === 'contratar' ? A + K : K + A}`, () => { mostrarFotos(); mostrarConvite(); }];
   },
   async conversa() {
     const c = await rpc('conversa', lerConversa()), l = [...(c.inicial ? [{ ...c.inicial, id: 0 }] : []), ...c.mensagens];
@@ -444,16 +488,16 @@ const telas = {
       <h2>Para todos</h2><ul><li>É preciso ter 18 anos ou mais.</li><li>Use dados verdadeiros e trate as pessoas com respeito, inclusive nas mensagens.</li><li>Não conferimos documentos nem antecedentes. Peça referências, principalmente para cuidar de crianças e idosos.</li></ul>
       <h2>Para quem contrata</h2><ul><li>Anuncie apenas serviços reais e legais, com valor e condições verdadeiros.</li><li>É proibido cobrar qualquer valor do candidato.</li><li>É proibido escolher por cor, raça, sexo, idade, religião, estado civil, gravidez, deficiência ou orientação sexual, salvo quando a lei permitir.</li><li>Diária é trabalho de vez em quando. Em casa de família, mais de 2 dias por semana na mesma casa já é emprego doméstico, com carteira assinada.</li><li>Vaga de emprego é com carteira assinada.</li><li>Registro, segurança, pagamento e impostos são responsabilidade de quem contrata. Mesmo um serviço curto, inclusive na roça, pode exigir registro. Na dúvida, fale com um contador.</li><li>Use os dados dos candidatos só para aquela vaga.</li></ul>
       <h2>Para quem trabalha</h2><ul><li>Combine valor, horário, transporte e alimentação antes de ir.</li><li>Nunca pague para conseguir uma vaga. Avise alguém de confiança para onde você vai.</li></ul>
-      <h2>Contratação</h2><ul><li>Converse e feche o acordo pelo app. Antes da resposta, quem se candidatou pode mandar até 3 mensagens.</li><li>Ao tocar em Contratar, a pessoa é avisada e o WhatsApp é liberado para os dois. O anúncio sai do ar quando as vagas dele são preenchidas.</li></ul><h2>Anúncios</h2><ul><li>Todo anúncio passa por conferência e pode ser recusado ou retirado se quebrar as regras.</li><li>Quem quebrar as regras pode ser bloqueado.</li><li>Serviço rápido: ${dinheiro(PRECO_RAPIDO)}, 3 dias no ar.</li>${[['diaria', 'Diária'], ['emprego', 'Emprego']].map(([k, nome]) => `<li>${nome}: ${[1, 2, 3].map(s => `${plural(s, 'semana', 'semanas')} por ${dinheiro(PRECOS[k][s][0])}, ou ${dinheiro(PRECOS[k][s][1])} no urgente`).join('; ')}.</li>`).join('')}${GRATIS ? '<li>No lançamento, anunciar é grátis. Avisaremos antes de começar a cobrar.</li>' : '<li>O pagamento é por Pix, só depois que o anúncio for aceito. Ele vai ao ar quando o pagamento for confirmado.</li>'}<li>O tempo conta a partir da entrada no ar. Diárias saem da lista depois da data de início.</li></ul><p class="fraco">Atualizado em 22 de dezembro de 2026.</p></article>`];
+      <h2>Contratação</h2><ul><li>Converse e feche o acordo pelo app. Antes da resposta, quem se candidatou pode mandar até 3 mensagens.</li><li>Ao tocar em Contratar, a pessoa é avisada e o WhatsApp é liberado para os dois. O anúncio sai do ar quando as vagas dele são preenchidas.</li></ul><h2>Anúncios</h2><ul><li>Todo anúncio passa por conferência e pode ser recusado ou retirado se quebrar as regras.</li><li>Quem quebrar as regras pode ser bloqueado.</li><li>Serviço rápido: ${dinheiro(PRECO_RAPIDO)}, 3 dias no ar.</li>${[['diaria', 'Diária'], ['emprego', 'Emprego']].map(([k, nome]) => `<li>${nome}: ${[1, 2, 3].map(s => `${plural(s, 'semana', 'semanas')} por ${dinheiro(PRECOS[k][s][0])}, ou ${dinheiro(PRECOS[k][s][1])} no urgente`).join('; ')}.</li>`).join('')}<li>Planos para empresas, por 30 dias: ${Object.values(PLANOS).map(p => `${p.nome} por ${dinheiro(p.valor)}, com ${p.itens.slice(1).join(', ').toLowerCase()}`).join('; ')}. Não renovam sozinhos.</li><li>O selo de empresa verificada aparece para quem tem o CNPJ conferido e um plano mensal ativo.</li>${GRATIS ? '<li>No lançamento, anunciar é grátis. Avisaremos antes de começar a cobrar.</li>' : '<li>O pagamento é por Pix, só depois que o anúncio for aceito. Ele vai ao ar quando o pagamento for confirmado.</li>'}<li>O tempo conta a partir da entrada no ar. Diárias saem da lista depois da data de início.</li></ul><p class="fraco">Atualizado em 23 de dezembro de 2026.</p></article>`];
   },
   async privacidade() {
     cabecalho('Privacidade', 'Como o QuemPode usa seus dados.', '?p=privacidade');
     return [`<article class="leitura estreito"><h1>Privacidade</h1>${dono()}
-      <h2>O que guardamos</h2><ul><li>E-mail, senha (guardada em código, ninguém consegue ler), nome, WhatsApp e, se for o caso, nome da empresa.</li><li>De quem cadastra empresa: CNPJ e os dados públicos dela na Receita (nome, atividade, endereço, telefone e e-mail).</li><li>Foto e descrição, se você quiser informar.</li><li>Sexo (se quiser dizer) e data de nascimento de quem quer trabalhar. Para quem anunciou, aparece só a idade.</li><li>Seus anúncios, candidaturas, mensagens e denúncias.</li><li>Quantos celulares têm o app, com um número sorteado que não mostra de quem é.</li></ul>
+      <h2>O que guardamos</h2><ul><li>E-mail, senha (guardada em código, ninguém consegue ler), nome, WhatsApp e, se for o caso, nome da empresa.</li><li>De quem cadastra empresa: CNPJ e os dados públicos dela na Receita (nome, atividade, endereço, telefone e e-mail), além da logo.</li><li>Foto e descrição, se você quiser informar.</li><li>Sexo (se quiser dizer) e data de nascimento de quem quer trabalhar. Para quem anunciou, aparece só a idade.</li><li>Seus anúncios, candidaturas, mensagens e denúncias.</li><li>Quantos celulares têm o app, com um número sorteado que não mostra de quem é.</li></ul>
       <h2>Para que usamos</h2><p>Para você entrar no app, publicar anúncios e se candidatar, e para evitar golpes. Não vendemos seus dados.</p>
       <h2>Quem vê</h2><ul><li>O anúncio aprovado é público, inclusive no Google. O WhatsApp e o e-mail de quem anuncia não aparecem nele. O WhatsApp só aparece para quem foi contratado. A quantidade de candidatos aparece, mas não quem são.</li><li>Seu nome, foto, sexo, idade e descrição só aparecem para quem anunciou a vaga em que você se candidatou. Seu WhatsApp e e-mail só aparecem para essa pessoa se ela contratar você.</li><li>As mensagens só aparecem para as duas pessoas da conversa. Se uma delas denunciar, o responsável recebe uma cópia para conferir.</li><li>O responsável pelo app vê os anúncios, as denúncias e o contato de quem anunciou.</li><li>Da empresa cadastrada, aparecem nos anúncios só o nome e o selo. O responsável pelo app vê os outros dados para conferir. O CNPJ é enviado a serviços públicos de consulta (BrasilAPI, Minha Receita e CNPJ.ws).</li><li>Usamos empresas de tecnologia para hospedar o app, guardar os dados e enviar os códigos por e-mail. Elas podem usar servidores fora do Brasil.</li></ul>
       <h2>Por quanto tempo</h2><p>Enquanto sua conta existir. Anúncios fora do ar são apagados depois de cerca de 6 meses, junto com as candidaturas e conversas. Retirar a candidatura também apaga a conversa. A cópia de uma conversa denunciada fica até o anúncio ser apagado.</p>
-      <h2>Seus direitos</h2><p>No Perfil, você pode corrigir seus dados, apagar a foto ou excluir a conta na hora. Também pode pedir acesso ou tirar dúvidas pelo contato acima.</p><p class="fraco">Atualizado em 22 de dezembro de 2026.</p></article>`];
+      <h2>Seus direitos</h2><p>No Perfil, você pode corrigir seus dados, apagar a foto ou excluir a conta na hora. Também pode pedir acesso ou tirar dúvidas pelo contato acima.</p><p class="fraco">Atualizado em 23 de dezembro de 2026.</p></article>`];
   },
 };
 const dono = () => `<p>Responsável: <b>${esc(C.responsavel || 'a definir antes de abrir o app')}</b>. Contato: <b>${esc(C.contato || 'a definir antes de abrir o app')}</b>.</p>`;
@@ -497,6 +541,7 @@ function filtrar() {
   $('#titulo-lista').textContent = s || t || ({ rapido: 'Serviços rápidos', diaria: 'Diárias abertas', emprego: 'Empregos abertos' }[f] || 'Anúncios abertos'); $('#limpar').hidden = !(q || t || f);
   $('#conta').textContent = plural(r.length, 'anúncio', 'anúncios');
   $('#lista').innerHTML = r.map(v => `<article class="cartao">${resumo(v)}<div class="acoes"><a class="botao" href="./?vaga=${esc(v.id)}">${proprios.has(v.id) ? 'Ver meu anúncio' : 'Ver e se candidatar'}</a></div></article>`).join('') || (vagas.length ? vazio('Nada por aqui ainda. Tente outra área ou limpe os filtros.') : vazio('Ainda não há anúncios abertos. Precisa de alguém? Anuncie de graça.', './?p=anunciar', 'Anunciar'));
+  mostrarLogos();
 }
 // mostra só os campos da escolha: quem só contrata não vê os de trabalho
 function ajustarPerfil() {
@@ -550,7 +595,7 @@ async function abrir() {
   menu(p === 'inicio' ? '' : p === 'conversa' ? 'meus' : p === 'empresa' ? 'perfil' : p); atualizarNovas();
   let r; try { r = await telas[p](id); } catch (e) { console.warn(e); r = [`<div class="vazio"><p>${esc(traduzir(e))}</p><button data-acao="recarregar">Tentar de novo</button></div>`]; }
   if (n !== vez || !r) return;
-  tela.innerHTML = r[0]; scrollTo(0, 0); r[1]?.();
+  tela.innerHTML = r[0]; scrollTo(0, 0); r[1]?.(); mostrarLogos();
 }
 const voltar = padrao => { const v = sessionStorage.getItem('volta'); sessionStorage.removeItem('volta'); sessionStorage.removeItem('motivo'); return ir('./' + (v ?? padrao)); };
 const carregarPerfil = async () => { perfil = user ? await rpc('meu_perfil') : null; };
@@ -628,7 +673,8 @@ const envios = {
     $('#msg').hidden = true; achada = r.empresa; await abrir();
   },
   async 'f-empresa'(f) {
-    const nova = !!achada; await rpc('salvar_empresa', { p: { cnpj: f.dataset.id, nome: $('#n-nome').value, telefone: $('#n-tel').value, email: $('#n-email').value } });
+    if (!logoNova && !$('#n-logo-ver').getAttribute('src')) { $('#n-logo').focus(); return dizer('Coloque a logo da empresa.'); }
+    const nova = !!achada; await rpc('salvar_empresa', { p: { cnpj: f.dataset.id, nome: $('#n-nome').value, telefone: $('#n-tel').value, email: $('#n-email').value, logo: logoNova } });
     avisarPainel(); achada = null; await abrir(); dizer(nova ? 'Empresa cadastrada. Agora a gente confere os dados.' : 'Dados da empresa salvos.');
   },
   async 'f-mensagem'() {
@@ -680,7 +726,12 @@ const acoes = {
     await abrir(); dizer(`Pronto! Você contratou ${nome}.`);
   },
   async 'outro-cnpj'() { achada = null; await abrir(); },
-  async 'excluir-empresa'() { if (!await perguntar('Excluir a empresa?', 'Os dados dela são apagados e o selo some dos anúncios. Seus anúncios continuam.', 'Excluir')) return; await rpc('excluir_empresa'); await abrir(); dizer('Empresa excluída.'); },
+  async plano(k) {
+    if (k && GRATIS && !await perguntar(`Usar o plano ${PLANOS[k].nome}?`, 'É grátis no lançamento e vale por 30 dias. Quando começar a cobrança, você escolhe se quer continuar.', 'Usar grátis', null)) return;
+    await rpc('pedir_plano', { qual: k }); await abrir(); $('#planos')?.scrollIntoView(); if (k) dizer(GRATIS ? 'Plano ativado.' : 'Agora é só pagar o Pix.');
+  },
+  async 'paguei-plano'() { if (!await perguntar('Você já fez o Pix?', 'A gente confere e ativa o plano.', 'Sim, já paguei', null, 'Ainda não')) return; await rpc('paguei_plano'); avisarPainel(); await abrir(); dizer('Certo! Vamos conferir seu pagamento.'); },
+  async 'excluir-empresa'() { if (!await perguntar('Excluir a empresa?', 'Os dados, a logo e o plano mensal são apagados, mesmo se ainda tiver dias pagos. Seus anúncios continuam.', 'Excluir')) return; await rpc('excluir_empresa'); await abrir(); dizer('Empresa excluída.'); },
   async 'copiar-pix'(t) { try { await navigator.clipboard.writeText(t); dizer('Código copiado. Cole no app do seu banco.'); } catch { dizer('Não consegui copiar. Toque em "Ver o código", segure o texto e copie.'); } },
   async 'ja-paguei'(id) { if (!await perguntar('Você já fez o Pix?', 'A gente confere e coloca o anúncio no ar.', 'Sim, já paguei', null, 'Ainda não')) return; await rpc('ja_paguei', { qual: id }); avisarPainel(); await abrir(); dizer('Certo! Vamos conferir seu pagamento.'); },
   async desistir(id) { if (!await perguntar('Retirar candidatura?', 'Quem anunciou deixa de ver seus dados. A conversa também é apagada.', 'Retirar')) return; await rpc('desistir', { qual: id }); minhas.delete(id); await abrir(); dizer('Candidatura retirada.'); },
@@ -703,6 +754,11 @@ document.addEventListener('click', async e => {
   if (b) { if (b.disabled) return; b.disabled = true; try { await acoes[b.dataset.acao](b.dataset.id, b); } catch (x) { console.warn(x); dizer(traduzir(x)); } finally { b.disabled = false; } return; }
   const a = e.target.closest('a[href^="./"]');
   if (a && !a.target && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) { e.preventDefault(); ir(a.getAttribute('href')); }
+});
+document.addEventListener('change', async e => { // mostra a logo escolhida antes de salvar
+  if (e.target.id !== 'n-logo' || !e.target.files[0]) return;
+  const d = await prepararLogo(e.target.files[0]), i = $('#n-logo-ver'); if (!d) { e.target.value = ''; return dizer('Não consegui abrir essa imagem. Escolha outra.'); }
+  logoNova = i.src = d; i.hidden = false;
 });
 document.addEventListener('change', async e => { // mostra a foto escolhida antes de salvar
   if (e.target.id !== 'p-foto' || !e.target.files[0]) return;
