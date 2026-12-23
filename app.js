@@ -4,8 +4,8 @@ const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const MINIMO = 10; // letras na descrição do anúncio (o banco confere também)
 let areas = [], areaVista = '', servicoVisto = '', formaVista = ''; // áreas e serviços vêm do banco: o responsável muda pelo painel
 const carregarAreas = async () => { areas = await rpc('areas'); };
-// tabela de preços: semanas → [normal, urgente]. GRATIS = true enquanto durar o lançamento.
-const PRECOS = { 1: [5, 10], 2: [7.5, 15], 3: [10, 20] }, GRATIS = true;
+// tabela de preços: tipo → semanas → [normal, urgente]. GRATIS = true enquanto durar o lançamento.
+const PRECOS = { diaria: { 1: [5, 10], 2: [7.5, 15], 3: [10, 20] }, emprego: { 1: [10, 20], 2: [15, 30], 3: [20, 40] } }, PRECO_RAPIDO = 1, GRATIS = true; // serviço rápido: preço único, 3 dias no ar
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const plural = (n, a, b) => `${n} ${n == 1 ? a : b}`;
 const sem = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -172,12 +172,17 @@ function cabecalho(titulo, descricao, caminho = '', dados) {
 
 // ===== pedaços de tela =====
 const POR = { hora: 'por hora', dia: 'por dia', servico: 'pelo serviço', mes: 'por mês' };
-const preco = v => v.valor == null ? '<p class="valor">Valor a combinar</p>' : `<p class="valor">${reais(v.valor)} <small>${POR[v.cobranca]}</small></p>`;
-const quando = v => v.forma === 'diaria' ? [v.inicio ? `Começa ${data(v.inicio)}` : 'Data a combinar', v.dias && plural(v.dias, 'dia', 'dias'), plural(v.pessoas, 'pessoa', 'pessoas')].filter(Boolean).join(', ') : `Vaga de emprego, ${plural(v.pessoas, 'pessoa', 'pessoas')}`;
+// tipos de anúncio: [nome, plural no filtro, desenho, explicação curta, explicação ao escolher]
+const FORMAS = {
+  rapido: ['Serviço rápido', 'Rápidos', '⚡', 'Um conserto ou ajuda pontual. O valor é combinado no chat.', 'Escolha o tipo de serviço e diga o que precisa. Quem se interessar manda mensagem e vocês combinam o valor no chat.'],
+  diaria: ['Diária', 'Diárias', '🗓️', 'Trabalho por dia, com valor certo ou a combinar no chat.', 'Diária é trabalho de vez em quando, pago por dia. Em casa de família, mais de 2 dias por semana na mesma casa já é emprego com carteira assinada. Em empresa ou sítio, trabalho fixo também precisa de registro.'],
+  emprego: ['Emprego', 'Empregos', '💼', 'Vaga fixa com carteira assinada, horário e salário.', 'Vaga fixa, com carteira assinada. Informe o horário e o salário.'] };
+const preco = v => v.valor == null ? `<p class="valor">${v.forma === 'rapido' ? 'Combine o valor no chat' : v.forma === 'emprego' ? 'Salário a combinar' : 'Valor a combinar'}</p>` : `<p class="valor">${reais(v.valor)} <small>${POR[v.cobranca]}</small></p>`;
+const quando = v => v.forma === 'rapido' ? 'Serviço rápido' : v.forma === 'diaria' ? ['Diária', v.inicio ? `começa ${data(v.inicio)}` : 'data a combinar', v.dias && plural(v.dias, 'dia', 'dias'), plural(v.pessoas, 'pessoa', 'pessoas')].filter(Boolean).join(', ') : ['Emprego com carteira assinada', v.horario && esc(v.horario), plural(v.pessoas, 'vaga', 'vagas')].filter(Boolean).join(', ');
 const ramo = v => esc(v.tipo) + (v.servico ? ': ' + esc(v.servico) : '');
 const inclui = v => [v.almoco && 'almoço', v.transporte && 'transporte'].filter(Boolean).join(' e ');
 const selo = v => v.urgente ? '<span class="selo">Urgente</span>' : '';
-const resumo = v => `${selo(v)}<h3><a href="./?vaga=${esc(v.id)}">${esc(v.titulo)}</a></h3>${preco(v)}<p>${esc(v.lugar)}. ${quando(v)}.</p><p class="fraco">${ramo(v)}.</p><p class="fraco">${esc(v.quem)}${inclui(v) ? '. Inclui ' + inclui(v) : ''}.</p>${v.total ? `<p class="fraco"><b>${candidatos(v.total)}.</b></p>` : ''}`;
+const resumo = v => `${selo(v)}<h3><a href="./?vaga=${esc(v.id)}">${esc(v.titulo)}</a></h3>${preco(v)}${v.forma === 'rapido' ? `<p class="curto">${esc(v.detalhes)}</p>` : ''}<p>${esc(v.lugar)}. ${quando(v)}.</p><p class="fraco">${ramo(v)}.</p><p class="fraco">${esc(v.quem)}${inclui(v) ? '. Inclui ' + inclui(v) : ''}.</p>${v.total ? `<p class="fraco"><b>${candidatos(v.total)}.</b></p>` : ''}`;
 const candidatos = n => n ? plural(n, 'pessoa já se candidatou', 'pessoas já se candidataram') : 'Ninguém se candidatou ainda. Seja o primeiro';
 const zap = (numero, texto) => `https://wa.me/${numero ? '55' + numero : ''}?text=${encodeURIComponent(texto)}`;
 const enderecoVaga = v => `${location.origin}${location.pathname}?vaga=${v.id}`;
@@ -199,6 +204,7 @@ const EXEMPLOS = {
   'Área rural': 'Ex.: Fazer 500 metros de cerca com 5 fios de arame. Os postes já estão no lugar. Das 6h às 16h. Tem alojamento e ferramentas no sítio.',
   'Babá e cuidados': 'Ex.: Cuidar de duas crianças, de 3 e 6 anos, de segunda a sexta, das 7h às 17h. Dar almoço e levar na escola.',
   'Comércio': 'Ex.: Atender no balcão e repor as prateleiras. De segunda a sábado, das 8h às 18h. Precisa ter boa conversa e saber usar o computador.' };
+const EXEMPLOS_RAPIDOS = { 'Construção': 'Ex.: Instalar uma tomada na cozinha.', 'Limpeza': 'Ex.: Cortar a grama do quintal, que é pequeno.', 'Área rural': 'Ex.: Consertar um pedaço da cerca que caiu.', 'Babá e cuidados': 'Ex.: Ficar com uma criança de 5 anos na sexta à noite.', 'Comércio': 'Ex.: Ajudar a descarregar um caminhão de mercadoria.' };
 const EXEMPLO = 'Ex.: Conte o que precisa ser feito, o tamanho do serviço, o horário e o que a pessoa precisa levar.';
 const FRASES = ['Tenho experiência', 'Aprendo rápido', 'Posso começar logo', 'Tenho transporte', 'Tenho ferramentas', 'Trabalho nos fins de semana'];
 const SEXOS = { feminino: 'Feminino', masculino: 'Masculino', nao: 'Prefiro não dizer' };
@@ -273,7 +279,7 @@ const telas = {
     return [`<div class="hero"><div class="hero-texto"><h1>Encontre quem faz ou quem precisa</h1><p>Limpeza, babá, obra, comércio e roça. Quem quer trabalhar se candidata <b class="risco">de graça.</b></p>
       <form id="f-busca" class="busca-grande" role="search"><label class="campo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg><input id="busca" type="search" placeholder="O que você precisa?" aria-label="O que você precisa?"></label><span class="cidade"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>Costa Marques, RO</span><button>Buscar<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></form></div><img src="rua.svg?v=3" alt=""></div>
       <section class="filtros" aria-label="Escolher os anúncios"><h2>O que você procura?</h2>
-        <div class="segmento" role="group" aria-label="Tipo de anúncio">${[['', 'Tudo'], ['diaria', 'Diárias'], ['emprego', 'Empregos']].map(([k, t]) => `<button type="button" data-acao="forma" data-id="${k}" aria-pressed="${k === formaVista}">${t}</button>`).join('')}</div>
+        <div class="segmento" role="group" aria-label="Tipo de anúncio">${[['', 'Tudo'], ...Object.entries(FORMAS).map(([k, f]) => [k, f[1]])].map(([k, t]) => `<button type="button" data-acao="forma" data-id="${k}" aria-pressed="${k === formaVista}">${t}</button>`).join('')}</div>
         <div class="tijolos" role="group" aria-label="Área do serviço">${areas.map(({ area: a }) => `<button type="button" data-acao="area" data-id="${esc(a)}" aria-pressed="${a === areaVista}">${figura(a)}</button>`).join('')}</div>
         <div class="abas" id="f-servicos" role="group" aria-label="Serviço"></div></section>
       <div class="topo"><h2 id="titulo-lista"></h2><p class="fraco" id="conta" aria-live="polite"></p><button type="button" class="link" id="limpar" data-acao="limpar-filtros">Limpar filtros</button></div>
@@ -287,12 +293,12 @@ const telas = {
     const fim = new Date(Math.min(new Date(v.ate), v.inicio ? new Date(v.inicio + 'T23:59:59-04:00') : Infinity)).toISOString();
     cabecalho(`${v.titulo} em Costa Marques, RO | QuemPode`, `${v.titulo}: ${v.lugar}. ${quando(v)}.`, '?vaga=' + v.id, {
       '@context': 'https://schema.org', '@type': 'JobPosting', title: v.titulo, description: `<p>${esc(v.detalhes || v.titulo)}</p><p>${esc(v.lugar)}. ${quando(v)}.</p>`,
-      datePosted: v.publicada, validThrough: fim, ...(v.forma === 'diaria' && { employmentType: 'PER_DIEM' }), hiringOrganization: { '@type': 'Organization', name: v.quem },
+      datePosted: v.publicada, validThrough: fim, ...(v.forma !== 'emprego' && { employmentType: v.forma === 'diaria' ? 'PER_DIEM' : 'CONTRACTOR' }), hiringOrganization: { '@type': 'Organization', name: v.quem },
       jobLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', addressLocality: 'Costa Marques', addressRegion: 'RO', addressCountry: 'BR' } },
       ...(v.valor != null && v.cobranca !== 'servico' && { baseSalary: { '@type': 'MonetaryAmount', currency: 'BRL', value: { '@type': 'QuantitativeValue', value: Number(v.valor), unitText: { hora: 'HOUR', dia: 'DAY', mes: 'MONTH' }[v.cobranca] } } }) });
-    return [`<article class="estreito cartao">${selo(v)}<h1>${esc(v.titulo)}</h1>${preco(v)}<p>${esc(v.lugar)}. ${quando(v)}.</p><p>${inclui(v) ? 'Inclui ' + inclui(v) + '.' : 'Almoço e transporte não incluídos.'}</p>
+    return [`<article class="estreito cartao">${selo(v)}<h1>${esc(v.titulo)}</h1>${preco(v)}<p>${esc(v.lugar)}. ${quando(v)}.</p>${v.forma === 'rapido' ? '' : `<p>${inclui(v) ? 'Inclui ' + inclui(v) + '.' : 'Almoço e transporte não incluídos.'}</p>`}
       ${v.detalhes ? `<p class="texto">${esc(v.detalhes)}</p>` : ''}<p class="fraco">Anunciado por ${esc(v.quem)}. ${ramo(v)}.</p><p><b>${candidatos(v.total)}.</b></p>
-      ${proprios.has(v.id) ? '<p class="bom">Este anúncio é seu.</p><a class="botao" href="./?p=meus">Ver candidatos</a>' : minhas.has(v.id) ? `<p class="bom">Você já se candidatou. Combine tudo pela conversa. O WhatsApp é liberado se você for contratado.</p>${botaoConversa(v.id, user.id, 0)}` : `<form id="f-candidatar" class="largo-p" data-id="${esc(v.id)}">${perfil?.como_empresa ? `<fieldset><legend>Como quer se candidatar?</legend><label class="marcar"><input type="radio" name="como" value="pf" checked>Pessoa física: ${esc(perfil.nome)}</label><label class="marcar"><input type="radio" name="como" value="pj">Empresa: ${esc(perfil.empresa_nome)}</label></fieldset>` : ''}<label>Conte sua experiência para este serviço<small>Com o que já trabalhou, há quanto tempo e quando pode começar. A descrição do seu perfil vai junto.</small><textarea id="c-msg" rows="5" maxlength="1000" placeholder="Ex.: Já fiz esse serviço por dois anos. Tenho as ferramentas e posso começar amanhã cedo."></textarea></label><p class="fraco">Só quem anunciou vai ver seu nome, foto, sexo, idade e descrição. Seu WhatsApp e e-mail só aparecem se você for contratado.</p><button>Quero esse serviço</button></form>`}
+      ${proprios.has(v.id) ? '<p class="bom">Este anúncio é seu.</p><a class="botao" href="./?p=meus">Ver candidatos</a>' : minhas.has(v.id) ? `<p class="bom">Você já se candidatou. Combine tudo pela conversa. O WhatsApp é liberado se você for contratado.</p>${botaoConversa(v.id, user.id, 0)}` : `<form id="f-candidatar" class="largo-p" data-id="${esc(v.id)}">${perfil?.como_empresa ? `<fieldset><legend>Como quer se candidatar?</legend><label class="marcar"><input type="radio" name="como" value="pf" checked>Pessoa física: ${esc(perfil.nome)}</label><label class="marcar"><input type="radio" name="como" value="pj">Empresa: ${esc(perfil.empresa_nome)}</label></fieldset>` : ''}<label>${v.forma === 'rapido' ? 'Mande uma mensagem<small>Diga quando pode ir e quanto cobra, ou pergunte o que precisar. Depois vocês combinam no chat.</small>' : `Conte sua experiência para ${v.forma === 'emprego' ? 'esta vaga' : 'este serviço'}<small>Com o que já trabalhou, há quanto tempo e quando pode começar. A descrição do seu perfil vai junto.</small>`}<textarea id="c-msg" rows="5" maxlength="1000" placeholder="${v.forma === 'rapido' ? 'Ex.: Posso ir hoje à tarde. Cobro R$ 80 e levo as ferramentas.' : 'Ex.: Já fiz esse serviço por dois anos. Tenho as ferramentas e posso começar amanhã cedo.'}"></textarea></label><p class="fraco">Só quem anunciou vai ver seu nome, foto, sexo, idade e descrição. Seu WhatsApp e e-mail só aparecem se você for contratado.</p><button>${v.forma === 'emprego' ? 'Quero esta vaga' : 'Quero esse serviço'}</button></form>`}
       <div class="acoes">${compartilhar(v)}${proprios.has(v.id) ? '' : `<button class="claro" data-acao="denunciar" data-id="${esc(v.id)}">Denunciar</button>`}</div></article>`];
   },
   async entrar() {
@@ -349,29 +355,30 @@ const telas = {
       <div class="quiz-lista"><a class="botao" href="${esc(destino)}">Continuar</a></div></div>`];
   },
   async anunciar(id) {
-    cabecalho('Anunciar um serviço', 'Anuncie uma diária ou vaga em Costa Marques.');
+    cabecalho('Anunciar', 'Anuncie um serviço rápido, uma diária ou um emprego em Costa Marques.');
     await carregarAreas();
-    let v = { forma: 'diaria', semanas: 1, pessoas: 1, quem: perfil.papel === 'trabalhar' ? '' : perfil.nome };
+    let v = { forma: 'rapido', semanas: 1, pessoas: 1, quem: perfil.papel === 'trabalhar' ? '' : perfil.nome };
     if (id) { v = (await rpc('minhas_vagas')).find(x => x.id === id); if (!v) return [vazio('Anúncio não encontrado.', './?p=meus', 'Ver meus anúncios')]; }
     const inicio = v.inicio && v.inicio >= hoje() ? v.inicio : '';
-    return [`<form id="f-vaga" class="form estreito" data-id="${esc(id || '')}"><h1 class="todo">${id ? 'Editar anúncio' : 'Anunciar um serviço'}</h1>
-      <fieldset class="todo grupo"><legend>O que você vai anunciar?</legend><div class="dupla">${opcao('forma', 'diaria', v.forma === 'diaria', '<i aria-hidden="true">🗓️</i><b>Serviço ou diária</b><small>Por dia, por hora ou pelo serviço</small>')}${opcao('forma', 'emprego', v.forma === 'emprego', '<i aria-hidden="true">💼</i><b>Vaga de emprego</b><small>Trabalho fixo, todo mês</small>')}</div></fieldset>
+    return [`<form id="f-vaga" class="form estreito" data-id="${esc(id || '')}"><h1 class="todo">${id ? 'Editar anúncio' : 'Anunciar'}</h1>
+      <fieldset class="todo grupo"><legend>O que você vai anunciar?</legend><div class="linhas">${Object.entries(FORMAS).map(([k, [nome, , figura, curta]]) => opcao('forma', k, v.forma === k, `<i aria-hidden="true">${figura}</i><span><b>${nome}</b><small>${curta}</small></span>`)).join('')}</div><p class="fraco" id="v-explica" aria-live="polite"></p></fieldset>
       <fieldset class="todo grupo"><legend>Qual é a área?</legend><div class="tijolos">${[...new Set([...areas.map(a => a.area), ...(v.tipo ? [v.tipo] : [])])].map(t => opcao('tipo', t, t === v.tipo, figura(t))).join('')}</div></fieldset>
-      <fieldset class="todo grupo" id="v-servicos" data-atual="${esc(id ? v.servico || 'Outro' : '')}" hidden><legend>Qual serviço?</legend><div class="fichas"></div></fieldset>
-      <label class="todo">Título do anúncio<input id="v-titulo" required minlength="3" maxlength="60" placeholder="Ex.: Eletricista para trocar a fiação da casa" value="${esc(v.titulo)}"></label>
+      <fieldset class="todo grupo" id="v-servicos" data-atual="${esc(id ? v.servico || 'Outro' : '')}" hidden><legend id="v-qual"></legend><div class="fichas"></div></fieldset>
+      <label class="todo" id="v-titulo-l">Título do anúncio<input id="v-titulo" required minlength="3" maxlength="60" placeholder="Ex.: Eletricista para trocar a fiação da casa" value="${esc(v.titulo)}"></label>
       <label>Seu nome ou da empresa<input id="v-quem" required minlength="2" maxlength="60" value="${esc(v.quem)}"></label>
       <label>Bairro ou região<input id="v-lugar" required minlength="2" maxlength="80" placeholder="Ex.: Centro, ou zona rural a 15 km" value="${esc(v.lugar)}"></label>
-      <label class="so-diaria">Data de início (se já souber)<input id="v-inicio" type="date" min="${hoje()}" value="${inicio}"></label>
-      <label class="so-diaria">Quantos dias (se já souber)<input id="v-dias" type="number" min="1" max="60" inputmode="numeric" value="${esc(v.dias)}"></label>
-      <fieldset class="todo grupo" id="v-cobrancas" data-atual="${esc(v.cobranca || '')}"><legend>Como vai pagar?</legend><div class="fichas"></div></fieldset>
-      <label id="v-valor-l">Valor (R$)<input id="v-valor" type="number" min="1" max="50000" step="0.01" inputmode="decimal" value="${esc(v.valor)}"></label>
-      <label>Quantas pessoas<input id="v-pessoas" type="number" min="1" max="100" required inputmode="numeric" value="${esc(v.pessoas)}"></label>
-      <fieldset class="todo grupo"><legend>O que está incluído? <small>Se tiver</small></legend><div class="fichas">${opcao('almoco', '1', v.almoco, '🍽️ Almoço', 'type="checkbox" id="v-almoco"')}${opcao('transporte', '1', v.transporte, '🚗 Transporte', 'type="checkbox" id="v-transporte"')}</div></fieldset>
-      <label class="todo">O que precisa ser feito?<small>Pode ser curto, como "arrumar a fiação da cozinha". Se for um trabalho maior, conte também o tamanho, o horário e o que a pessoa precisa levar. Não coloque telefone nem endereço completo: todo mundo vê.</small><textarea id="v-detalhes" rows="5" required maxlength="1500" aria-describedby="v-falta">${esc(v.detalhes)}</textarea></label><p class="todo fraco" id="v-falta"></p>
+      <label data-forma="diaria">Data de início (se já souber)<input id="v-inicio" type="date" min="${hoje()}" value="${inicio}"></label>
+      <label data-forma="diaria">Quantos dias (se já souber)<input id="v-dias" type="number" min="1" max="60" inputmode="numeric" value="${esc(v.dias)}"></label>
+      <label class="todo" data-forma="emprego">Horário de trabalho<input id="v-horario" required minlength="3" maxlength="80" placeholder="Ex.: Segunda a sexta, das 8h às 18h" value="${esc(v.horario)}"></label>
+      <fieldset class="todo grupo" id="v-cobrancas" data-forma="diaria emprego" data-atual="${esc(v.cobranca || '')}"><legend id="v-pagar"></legend><div class="fichas"></div></fieldset>
+      <label id="v-valor-l"><span id="v-valor-t"></span><input id="v-valor" type="number" min="1" max="50000" step="0.01" inputmode="decimal" value="${esc(v.valor)}"></label>
+      <label data-forma="diaria emprego">Quantas pessoas<input id="v-pessoas" type="number" min="1" max="100" required inputmode="numeric" value="${esc(v.pessoas)}"></label>
+      <fieldset class="todo grupo" data-forma="diaria emprego"><legend>O que está incluído? <small>Se tiver</small></legend><div class="fichas">${opcao('almoco', '1', v.almoco, '🍽️ Almoço', 'type="checkbox" id="v-almoco"')}${opcao('transporte', '1', v.transporte, '🚗 Transporte', 'type="checkbox" id="v-transporte"')}</div></fieldset>
+      <label class="todo"><span id="v-det-t"></span><small id="v-det-s"></small><textarea id="v-detalhes" rows="5" required maxlength="1500" aria-describedby="v-falta">${esc(v.detalhes)}</textarea></label><p class="todo fraco" id="v-falta"></p>
       <fieldset class="todo grupo"><legend>Quanto tempo no ar?</legend>${GRATIS ? '<p class="bom">Grátis no lançamento. Os preços abaixo valem depois, e avisamos antes de cobrar.</p>' : ''}
-        <div class="planos">${[['Normal', false], ['Urgente, no topo da lista', true]].map(([n, u]) => `<div><h3>${n}</h3><div class="trio">${[1, 2, 3].map(s => opcao('plano', s + (u ? 'u' : ''), v.semanas === s && !!v.urgente === u, `<b>${plural(s, 'semana', 'semanas')}</b><small>${dinheiro(PRECOS[s][+u])}</small>`)).join('')}</div></div>`).join('')}</div><p class="fraco" id="v-dica" aria-live="polite"></p></fieldset>
-      <label class="marcar todo"><input id="v-ok" type="checkbox" required>A vaga é para maiores de 18 anos, é real e vou cumprir a lei na contratação.</label>
-      <div class="todo largo-p"><p class="fraco">${GRATIS ? 'Você não paga nada agora. ' : ''}O anúncio passa por uma conferência antes de aparecer.</p><div><button>${id ? 'Salvar e enviar para conferência' : 'Enviar anúncio'}</button></div></div></form>`, () => { ajustarForma(); ajustarArea(); contarLetras(); }];
+        <p class="preco-unico" data-forma="rapido"><b>3 dias no ar</b><span>${dinheiro(PRECO_RAPIDO)}</span></p><div class="planos" data-forma="diaria emprego">${[['Normal', false], ['Urgente, no topo da lista', true]].map(([n, u]) => `<div><h3>${n}</h3><div class="trio">${[1, 2, 3].map(s => opcao('plano', s + (u ? 'u' : ''), v.semanas === s && !!v.urgente === u, `<b>${plural(s, 'semana', 'semanas')}</b><small></small>`)).join('')}</div></div>`).join('')}</div><p class="fraco" id="v-dica" aria-live="polite"></p></fieldset>
+      <label class="marcar todo"><input id="v-ok" type="checkbox" required>O anúncio é real, é para maiores de 18 anos e vou cumprir a lei na contratação.</label>
+      <div class="todo largo-p"><p class="fraco">${GRATIS ? 'Você não paga nada agora. ' : ''}O anúncio passa por uma conferência antes de aparecer.</p><div><button>${id ? 'Salvar e enviar para conferência' : 'Enviar anúncio'}</button></div></div></form>`, () => { ajustarArea(); ajustarForma(); contarLetras(); }];
   },
   async meus() {
     cabecalho('Meus anúncios e candidaturas', 'Seus anúncios e candidaturas.');
@@ -399,9 +406,9 @@ const telas = {
     return [`<article class="leitura estreito"><h1>Regras de uso</h1>${dono()}
       <p>O site aproxima quem precisa de um serviço de quem quer trabalhar. Não contratamos, não pagamos e não intermediamos o trabalho: o acordo é entre as duas pessoas.</p>
       <h2>Para todos</h2><ul><li>É preciso ter 18 anos ou mais.</li><li>Use dados verdadeiros e trate as pessoas com respeito, inclusive nas mensagens.</li><li>Não conferimos documentos nem antecedentes. Peça referências, principalmente para cuidar de crianças e idosos.</li></ul>
-      <h2>Para quem contrata</h2><ul><li>Anuncie apenas serviços reais e legais, com valor e condições verdadeiros.</li><li>É proibido cobrar qualquer valor do candidato.</li><li>É proibido escolher por cor, raça, sexo, idade, religião, estado civil, gravidez, deficiência ou orientação sexual, salvo quando a lei permitir.</li><li>Registro, segurança, pagamento e impostos são responsabilidade de quem contrata. Mesmo um serviço curto, inclusive na roça, pode exigir registro. Na dúvida, fale com um contador.</li><li>Use os dados dos candidatos só para aquela vaga.</li></ul>
+      <h2>Para quem contrata</h2><ul><li>Anuncie apenas serviços reais e legais, com valor e condições verdadeiros.</li><li>É proibido cobrar qualquer valor do candidato.</li><li>É proibido escolher por cor, raça, sexo, idade, religião, estado civil, gravidez, deficiência ou orientação sexual, salvo quando a lei permitir.</li><li>Diária é trabalho de vez em quando. Em casa de família, mais de 2 dias por semana na mesma casa já é emprego doméstico, com carteira assinada.</li><li>Vaga de emprego é com carteira assinada.</li><li>Registro, segurança, pagamento e impostos são responsabilidade de quem contrata. Mesmo um serviço curto, inclusive na roça, pode exigir registro. Na dúvida, fale com um contador.</li><li>Use os dados dos candidatos só para aquela vaga.</li></ul>
       <h2>Para quem trabalha</h2><ul><li>Combine valor, horário, transporte e alimentação antes de ir.</li><li>Nunca pague para conseguir uma vaga. Avise alguém de confiança para onde você vai.</li></ul>
-      <h2>Contratação</h2><ul><li>Converse e feche o acordo pelo app. Antes da resposta, quem se candidatou pode mandar até 3 mensagens.</li><li>Ao tocar em Contratar, a pessoa é avisada e o WhatsApp é liberado para os dois. O anúncio sai do ar quando as vagas dele são preenchidas.</li></ul><h2>Anúncios</h2><ul><li>Todo anúncio passa por conferência e pode ser recusado ou retirado se quebrar as regras.</li><li>Quem quebrar as regras pode ser bloqueado.</li><li>Preços: ${[1, 2, 3].map(s => `${plural(s, 'semana', 'semanas')} por ${dinheiro(PRECOS[s][0])}, ou ${dinheiro(PRECOS[s][1])} no urgente`).join('; ')}.${GRATIS ? ' No lançamento, anunciar é grátis. Avisaremos antes de começar a cobrar.' : ''}</li><li>O tempo conta a partir da entrada no ar. Diárias saem da lista depois da data de início.</li></ul><p class="fraco">Atualizado em 22 de dezembro de 2026.</p></article>`];
+      <h2>Contratação</h2><ul><li>Converse e feche o acordo pelo app. Antes da resposta, quem se candidatou pode mandar até 3 mensagens.</li><li>Ao tocar em Contratar, a pessoa é avisada e o WhatsApp é liberado para os dois. O anúncio sai do ar quando as vagas dele são preenchidas.</li></ul><h2>Anúncios</h2><ul><li>Todo anúncio passa por conferência e pode ser recusado ou retirado se quebrar as regras.</li><li>Quem quebrar as regras pode ser bloqueado.</li><li>Serviço rápido: ${dinheiro(PRECO_RAPIDO)}, 3 dias no ar.</li>${[['diaria', 'Diária'], ['emprego', 'Emprego']].map(([k, nome]) => `<li>${nome}: ${[1, 2, 3].map(s => `${plural(s, 'semana', 'semanas')} por ${dinheiro(PRECOS[k][s][0])}, ou ${dinheiro(PRECOS[k][s][1])} no urgente`).join('; ')}.</li>`).join('')}${GRATIS ? '<li>No lançamento, anunciar é grátis. Avisaremos antes de começar a cobrar.</li>' : ''}<li>O tempo conta a partir da entrada no ar. Diárias saem da lista depois da data de início.</li></ul><p class="fraco">Atualizado em 22 de dezembro de 2026.</p></article>`];
   },
   async privacidade() {
     cabecalho('Privacidade', 'Como o QuemPode usa seus dados.', '?p=privacidade');
@@ -426,13 +433,17 @@ function ajustarArea() {
   const a = marcado('tipo'), c = $('#v-servicos'), atual = c.dataset.atual, s = areas.find(x => x.area === a)?.servicos || [];
   c.hidden = !a; // o serviço antigo do anúncio continua na lista, mesmo se saiu do painel
   c.querySelector('.fichas').innerHTML = a ? [...new Set([...s, ...(atual ? [atual] : []), 'Outro'])].map(x => opcao('servico', x, x === atual, esc(x))).join('') : '';
-  $('#v-detalhes').placeholder = EXEMPLOS[a] || EXEMPLO;
+  ajustarExemplo();
 }
+function ajustarExemplo() { const a = marcado('tipo'); $('#v-detalhes').placeholder = marcado('forma') === 'rapido' ? EXEMPLOS_RAPIDOS[a] || 'Ex.: Conte em poucas palavras o que precisa.' : EXEMPLOS[a] || EXEMPLO; }
 // o serviço escolhido vira o título, se a pessoa ainda não escreveu outro
 function sugerirTitulo() {
   const s = marcado('servico'), t = $('#v-titulo');
   if (!t.value.trim() || t.value === t.dataset.sugerido) t.value = t.dataset.sugerido = s === 'Outro' ? '' : s;
+  mostrarTitulo();
 }
+// no serviço rápido, o nome do serviço já é o título. Só "Outro" pede para escrever
+function mostrarTitulo() { const s = marcado('servico'), x = marcado('forma') === 'rapido' && s !== 'Outro'; $('#v-titulo-l').hidden = $('#v-titulo').disabled = x; }
 function contarLetras() {
   const n = $('#v-detalhes').value.trim().length;
   $('#v-falta').textContent = !n || n >= MINIMO ? '' : 'Escreva mais um pouquinho.';
@@ -440,9 +451,9 @@ function contarLetras() {
 function filtrar() {
   const q = sem($('#busca').value.trim()), t = areaVista, s = servicoVisto, f = formaVista;
   const r = vagas.filter(v => (!t || v.tipo === t) && (!s || v.servico === s) && (!f || v.forma === f) && sem([v.titulo, v.tipo, v.servico || '', v.lugar, v.detalhes, v.quem].join(' ')).includes(q));
-  $('#titulo-lista').textContent = s || t || (f === 'emprego' ? 'Empregos abertos' : f ? 'Diárias abertas' : 'Anúncios abertos'); $('#limpar').hidden = !(q || t || f);
+  $('#titulo-lista').textContent = s || t || ({ rapido: 'Serviços rápidos', diaria: 'Diárias abertas', emprego: 'Empregos abertos' }[f] || 'Anúncios abertos'); $('#limpar').hidden = !(q || t || f);
   $('#conta').textContent = plural(r.length, 'anúncio', 'anúncios');
-  $('#lista').innerHTML = r.map(v => `<article class="cartao">${resumo(v)}<div class="acoes"><a class="botao" href="./?vaga=${esc(v.id)}">${proprios.has(v.id) ? 'Ver meu anúncio' : 'Ver e se candidatar'}</a></div></article>`).join('') || (vagas.length ? vazio('Nada por aqui ainda. Tente outra área ou limpe os filtros.') : vazio('Ainda não há serviços abertos. Precisa de alguém? Anuncie de graça.', './?p=anunciar', 'Anunciar um serviço'));
+  $('#lista').innerHTML = r.map(v => `<article class="cartao">${resumo(v)}<div class="acoes"><a class="botao" href="./?vaga=${esc(v.id)}">${proprios.has(v.id) ? 'Ver meu anúncio' : 'Ver e se candidatar'}</a></div></article>`).join('') || (vagas.length ? vazio('Nada por aqui ainda. Tente outra área ou limpe os filtros.') : vazio('Ainda não há anúncios abertos. Precisa de alguém? Anuncie de graça.', './?p=anunciar', 'Anunciar'));
 }
 // mostra só os campos da escolha: quem só contrata não vê os de trabalho
 function ajustarPerfil() {
@@ -453,12 +464,18 @@ function ajustarPerfil() {
   f.querySelectorAll('.p-empresa').forEach(x => { x.required = !(x.disabled = !pj); });
 }
 function ajustarValor() { // a combinar não pede valor
-  const x = marcado('cobranca') === 'combinar', i = $('#v-valor'); $('#v-valor-l').hidden = i.disabled = x; i.required = !x; if (x) i.value = '';
+  const x = marcado('forma') === 'rapido' || marcado('cobranca') === 'combinar', i = $('#v-valor'); $('#v-valor-l').hidden = i.disabled = x; i.required = !x; if (x) i.value = '';
 }
 function ajustarForma() {
-  const d = marcado('forma') === 'diaria';
-  document.querySelectorAll('.so-diaria').forEach(l => { l.hidden = !d; l.querySelector('input').disabled = !d; });
-  const c = $('#v-cobrancas'), antes = marcado('cobranca') || c.dataset.atual, op = d ? { combinar: 'A combinar', servico: 'Pelo serviço todo', hora: 'Por hora', dia: 'Por dia' } : { combinar: 'A combinar', mes: 'Por mês', hora: 'Por hora' };
+  const f = marcado('forma'), d = f === 'diaria', r = f === 'rapido';
+  document.querySelectorAll('#f-vaga [data-forma]').forEach(x => { x.hidden = !x.dataset.forma.split(' ').includes(f); (x.matches('fieldset') ? [x] : x.querySelectorAll('input')).forEach(i => { i.disabled = x.hidden; }); });
+  $('#v-explica').textContent = FORMAS[f][4]; $('#v-qual').textContent = f === 'emprego' ? 'Qual é a função?' : 'Qual serviço?';
+  $('#v-pagar').textContent = d ? 'Como vai pagar?' : 'Qual é o salário?'; $('#v-valor-t').textContent = d ? 'Valor (R$)' : 'Salário (R$)';
+  $('#v-det-t').textContent = r ? 'O que você precisa?' : d ? 'O que precisa ser feito?' : 'Como é o trabalho?';
+  $('#v-det-s').textContent = (r ? 'Escreva em poucas palavras, como "instalar uma tomada". ' : d ? 'Conte o tamanho do serviço, o horário e o que a pessoa precisa levar. ' : 'Conte o que a pessoa vai fazer, se precisa de experiência e os benefícios. ') + 'Não coloque telefone nem endereço completo: todo mundo vê.';
+  if (!r) document.querySelectorAll('#f-vaga [name=plano]').forEach(i => { i.nextElementSibling.querySelector('small').textContent = dinheiro(PRECOS[f][parseInt(i.value)][+i.value.endsWith('u')]); });
+  mostrarTitulo(); ajustarExemplo();
+  const c = $('#v-cobrancas'), antes = marcado('cobranca') || c.dataset.atual, op = d ? { combinar: 'A combinar no chat', dia: 'Por dia', hora: 'Por hora', ...(c.dataset.atual === 'servico' && { servico: 'Pelo serviço todo' }) } : { combinar: 'A combinar', mes: 'Por mês', hora: 'Por hora' };
   const atual = op[antes] ? antes : 'combinar';
   c.querySelector('.fichas').innerHTML = Object.entries(op).map(([k, t]) => opcao('cobranca', k, k === atual, t)).join('');
   ajustarValor();
@@ -467,7 +484,7 @@ function ajustarForma() {
 
 // a diária sai do ar quando a data passa: avisa se o prazo escolhido é maior que o necessário
 function dica() {
-  const d = $('#f-vaga [name=forma]:checked').value === 'diaria', i = $('#v-inicio').value, s = parseInt($('#f-vaga [name=plano]:checked')?.value || 1);
+  const d = marcado('forma') === 'diaria', i = $('#v-inicio').value, s = parseInt($('#f-vaga [name=plano]:checked')?.value || 1);
   const basta = i ? Math.max(1, Math.ceil(((new Date(i) - new Date(hoje())) / 864e5 + 1) / 7)) : 9;
   $('#v-dica').textContent = !d || !i ? 'O tempo começa a contar quando o anúncio entra no ar.' : s > basta ? `O anúncio sai do ar depois da data de início. Para esse dia, ${plural(basta, 'semana já basta', 'semanas já bastam')}.` : 'O tempo começa quando o anúncio entra no ar. A diária sai da lista depois da data de início.';
 }
@@ -556,9 +573,9 @@ const envios = {
     await carregarPerfil(); await ir('./?p=perfil'); dizer('Perfil salvo.');
   },
   async 'f-vaga'(f) {
-    const v = i => $('#v-' + i), forma = f.forma.value, d = forma === 'diaria';
-    if (v('detalhes').value.trim().length < MINIMO) { v('detalhes').focus(); return dizer('Escreva o que precisa ser feito. Pode ser curto.'); }
-    await rpc('salvar_vaga', { p: { id: f.dataset.id, forma, titulo: v('titulo').value, tipo: marcado('tipo'), servico: marcado('servico'), quem: v('quem').value, lugar: v('lugar').value, inicio: d ? v('inicio').value : '', dias: d ? v('dias').value : '', cobranca: marcado('cobranca'), valor: v('valor').value, pessoas: v('pessoas').value, almoco: v('almoco').checked, transporte: v('transporte').checked, detalhes: v('detalhes').value, semanas: parseInt(f.plano.value), urgente: f.plano.value.endsWith('u') } });
+    const v = i => $('#v-' + i), forma = f.forma.value, d = forma === 'diaria', rapido = forma === 'rapido', plano = marcado('plano') || '1', servico = marcado('servico');
+    if (v('detalhes').value.trim().length < MINIMO) { v('detalhes').focus(); return dizer('Escreva o que você precisa. Pode ser curto.'); }
+    await rpc('salvar_vaga', { p: { id: f.dataset.id, forma, titulo: rapido && servico !== 'Outro' ? servico : v('titulo').value, tipo: marcado('tipo'), servico, horario: forma === 'emprego' ? v('horario').value : '', quem: v('quem').value, lugar: v('lugar').value, inicio: d ? v('inicio').value : '', dias: d ? v('dias').value : '', cobranca: marcado('cobranca'), valor: v('valor').value, pessoas: v('pessoas').value, almoco: v('almoco').checked, transporte: v('transporte').checked, detalhes: v('detalhes').value, semanas: parseInt(plano), urgente: plano.endsWith('u') } });
     await ir('./?p=meus'); dizer('Anúncio enviado. Ele aparece no app depois da conferência.');
   },
   async 'f-mensagem'() {
