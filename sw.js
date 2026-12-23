@@ -1,5 +1,5 @@
 // Deixa instalar como aplicativo. Ao publicar mudança: aumente a VERSAO aqui e o ?v= no index.html.
-const VERSAO = 'quempode-v32';
+const VERSAO = 'quempode-v33';
 const ARQUIVOS = ['./', 'style.css', 'config.js', 'app.js', 'rua.svg', 'manifest.json', 'icones/icone-192.png', 'icones/icone-512.png', 'icones/marca.svg', 'aviso.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSAO).map(k => caches.delete(k)))).then(() => self.clients.claim())));
@@ -17,8 +17,8 @@ self.addEventListener('push', e => {
   e.waitUntil(self.clients.matchAll({ type: 'window' }).then(abas => {
     const aberto = abas.filter(a => a.visibilityState === 'visible'); aberto.forEach(a => a.postMessage({ chegou: true })); // o app aberto toca o som dele
     if (abas.some(a => a.url === url && a.visibilityState === 'visible' && a.focused)) return; // já está com essa conversa aberta
-    return self.registration.showNotification(d.titulo || 'QuemPode', {
-      body: d.corpo || 'Tem novidade no QuemPode.', tag: d.tag, renotify: !!d.tag, icon: 'icones/icone-192.png', badge: 'aviso.png', // badge: desenho branco pequeno da barra do Android
+    return self.registration.showNotification(d.titulo || 'Trampo Certo', {
+      body: d.corpo || 'Tem novidade no Trampo Certo.', tag: d.tag, renotify: !!d.tag, icon: 'icones/icone-192.png', badge: 'aviso.png', // badge: desenho branco pequeno da barra do Android
       silent: aberto.length > 0, ...(aberto.length ? {} : { vibrate: [90, 60, 140] }), timestamp: Date.now(), actions: d.botao ? [{ action: 'abrir', title: d.botao }] : [], data: { url },
     });
   }));
