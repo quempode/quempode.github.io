@@ -76,6 +76,16 @@ function tocar() {
   }));
 }
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.chegou) { tocar(); atualizarNovas(); if ($('#mensagens')) buscarMensagens().catch(() => { }); } });
+// logo depois da permissão, o serviço de notificações do celular às vezes falha na primeira vez: tenta até 4 vezes antes de desistir
+async function inscrever(reg) {
+  for (let n = 1; ; n++) {
+    try { return await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(window.CONFIG.chaveAvisos) }); }
+    catch (e) {
+      console.warn(e); if (n === 4) throw Object.assign(new Error(`O celular não conseguiu ativar as notificações agora. Confira a internet e tente de novo. (${e.name})`), { code: 'P0001' });
+      await new Promise(r => setTimeout(r, n * 1000));
+    }
+  }
+}
 async function ativarAvisos() {
   if (LOCAL) { // teste no computador: finge um celular
     const endpoint = 'https://teste.local/' + crypto.randomUUID();
@@ -83,8 +93,7 @@ async function ativarAvisos() {
   }
   if (!podeAvisar()) { dizer(ehIphone() && !instalado() ? 'No iPhone, instale o app na tela de início e abra por lá para ativar os avisos.' : 'Este navegador não recebe avisos. Tente pelo Chrome.'); return false; }
   if (await Notification.requestPermission() !== 'granted') { dizer(instalado() ? 'As notificações ficaram bloqueadas. Para liberar, abra as configurações do celular, procure Trampo Certo e permita notificações.' : 'Os avisos ficaram bloqueados. Para liberar, toque no cadeado ao lado do endereço e permita notificações.'); return false; }
-  const reg = await navigator.serviceWorker.ready;
-  const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(window.CONFIG.chaveAvisos) });
+  const sub = await inscrever(await navigator.serviceWorker.ready);
   await rpc('salvar_inscricao', { p: sub.toJSON() }); return true;
 }
 async function desativarAvisos() {
@@ -860,7 +869,13 @@ const acoes = {
   'quiz-frase': (t, b) => { const c = $('#q-sobre'); c.value = (c.value.trim() + (c.value.trim() ? (/[.!?]$/.test(c.value.trim()) ? ' ' : '. ') : '') + t + '.').slice(0, 1500); b.hidden = true; ajustarQuiz(); },
   'baixar-app': () => oferecerApp(),
   'baixar-ja': () => pedidoInstalar ? instalarApp() : oferecerApp(),
-  async 'permitir-avisos'() { try { if (await ativarAvisos()) { tocar(); dizer('Pronto! As notificações estão ativadas neste celular.'); mostrarConvite(); } } finally { $('#dlg-avisos').close(); } },
+  async 'permitir-avisos'(_, b) { // se falhar, a pergunta continua aberta, com o motivo
+    b.textContent = 'Ativando...';
+    try {
+      if (await ativarAvisos()) { tocar(); dizer('Pronto! As notificações estão ativadas neste celular.'); mostrarConvite(); }
+      $('#dlg-avisos').close();
+    } catch (e) { console.warn(e); $('#avi-p').textContent = traduzir(e); } finally { b.textContent = 'Permitir'; }
+  },
   'negar-avisos'() { localStorage.setItem('avisos-negou', '1'); $('#dlg-avisos').close(); dizer('Tudo bem. Se mudar de ideia, ative em Perfil.'); },
   async cidade() { await carregarCidades(); $('#cid-campo').innerHTML = campoCidade(); $('#dlg-cidade').showModal(); sugerirCidades($('#cid-campo [data-cidade]')); },
   async 'escolher-cidade'(id, b) {
