@@ -257,6 +257,8 @@ const vazio = (t, link, nome) => `<div class="vazio"><p>${t}</p>${link ? `<a cla
 
 // ===== cadastro em forma de quiz: uma pergunta por tela =====
 const PAPEIS = { trabalhar: ['💪', 'Quero trabalhar', 'Ver serviços e me candidatar'], contratar: ['🤝', 'Quero contratar', 'Anunciar e achar quem faça'], ambos: ['🔄', 'Os dois', 'Trabalhar e também contratar'] };
+const OBJETIVOS = ['trabalhar', 'contratar'];
+const escolherObjetivo = (atual = '') => `<div class="escolhas objetivos" role="group" aria-label="O que você quer fazer">${OBJETIVOS.map(k => `<button type="button" class="escolha" data-acao="objetivo" data-id="${k}" aria-pressed="${k === atual}"><span class="desenho" aria-hidden="true">${PAPEIS[k][0]}</span><span><b>${PAPEIS[k][1]}</b><small>${PAPEIS[k][2]}</small></span></button>`).join('')}</div>`;
 const DESENHOS = { 'Limpeza': '🧹', 'Babá e cuidados': '👶', 'Construção': '🧱', 'Comércio': '🛒', 'Área rural': '🐄', 'Outros': '✨' };
 const desenho = a => DESENHOS[a] || '🔧';
 // escolha com botões do próprio app, no lugar das listas do celular
@@ -351,7 +353,7 @@ const telas = {
         <div class="segmento" role="group" aria-label="Tipo de anúncio">${[['', 'Tudo'], ...Object.entries(FORMAS).map(([k, f]) => [k, f[1]])].map(([k, t]) => `<button type="button" data-acao="forma" data-id="${k}" aria-pressed="${k === formaVista}">${t}</button>`).join('')}</div>
         <div class="tijolos" role="group" aria-label="Área do serviço">${areas.map(({ area: a }) => `<button type="button" data-acao="area" data-id="${esc(a)}" aria-pressed="${a === areaVista}">${figura(a)}</button>`).join('')}</div>
         <div class="abas" id="f-servicos" role="group" aria-label="Serviço"></div></section>
-      ${user ? '' : '<a class="primeira-vez" href="./?p=ajuda"><span><b>Primeira vez aqui?</b> Veja como funciona em 3 passos</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>'}
+      ${perfil || jaEntrou() ? '' : '<a class="primeira-vez" href="./?p=ajuda"><span><b>Primeira vez aqui?</b> Veja como funciona em 3 passos</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>'}
       ${destaque.length ? `<section class="vitrine"><h2>Empresas em destaque</h2><div>${destaque.map(e => `<a href="./?p=marca&id=${esc(e.codigo)}">${logo(e.codigo, e.nome)}<span>${esc(e.nome)}</span></a>`).join('')}</div></section>` : ''}
       <div class="topo"><h2 id="titulo-lista"></h2><p class="fraco" id="conta" aria-live="polite"></p><button type="button" class="link" id="limpar" data-acao="limpar-filtros">Limpar filtros</button></div>
       <div class="grade" id="lista"></div>${convite()}`, () => { listarServicos(); filtrar(); }];
@@ -380,12 +382,15 @@ const telas = {
       <label class="todo">Seu e-mail<input type="email" value="${esc(emailCodigo)}" readonly></label>
       <label class="todo">Código<input id="e-codigo" class="codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,10}" maxlength="10" required></label><div class="todo acoes"><button>Continuar</button><button type="button" class="claro" data-acao="outro-email">Trocar e-mail ou pedir outro código</button></div></form>`, () => $('#e-codigo').focus()];
     const campo = `<label class="todo">Seu e-mail<input id="e-email" type="email" autocomplete="username" maxlength="120" required value="${esc(emailLogin)}"></label>`;
-    if (entrada) return [`<form id="f-email" class="form estreito"><h1 class="todo">${entrada === 'criar' ? 'Criar cadastro' : 'Criar uma senha nova'}</h1><p class="todo">${entrada === 'criar' ? 'É grátis e rápido. Enviamos um código para confirmar seu e-mail, só neste primeiro acesso. Depois você cria sua senha.' : 'Enviamos um código para o seu e-mail. Com ele, você cria outra senha.'}</p>${campo}
-      <div class="todo acoes"><button>Receber código</button><button type="button" class="claro" data-acao="modo-entrada" data-id="">Já tenho senha</button></div></form>`, foco];
+    if (entrada) return [`<form id="f-email" class="form estreito"><h1 class="todo">${entrada === 'criar' ? 'Criar cadastro' + (OBJETIVOS.includes(lerQuiz().papel) ? ' para ' + lerQuiz().papel : '') : 'Criar uma senha nova'}</h1><p class="todo">${entrada === 'criar' ? 'É grátis e rápido. Enviamos um código para confirmar seu e-mail, só neste primeiro acesso. Depois você cria sua senha.' : 'Enviamos um código para o seu e-mail. Com ele, você cria outra senha.'}</p>${campo}
+      <div class="todo acoes"><button>Receber código</button><a class="botao claro" href="./?p=entrar&login=1">Já tenho senha</a></div></form>`, foco];
+    // primeiro a pergunta; quem já entrou neste celular ou tocou em Não vai direto para o login
+    if (!jaEntrou() && !new URLSearchParams(location.search).has('login')) return [`<section class="cartao novo-aqui estreito">${motivo() ? `<p class="fraco">Entre ou crie seu cadastro ${motivo()}</p>` : ''}<h1>É sua primeira vez aqui?</h1>
+      <div class="sim-nao"><a class="botao" href="./?p=ajuda">Sim</a><a class="botao claro" href="./?p=entrar&login=1">Não</a></div><p class="fraco">Sim: veja como funciona e faça seu cadastro grátis.<br>Não: entre com seu e-mail e senha.</p></section>`];
     return [`<form id="f-login" class="form estreito"><h1 class="todo">${motivo() ? 'Entre ou crie seu cadastro ' + motivo() : 'Entrar'}</h1>${campo}
       <label class="todo">Senha<input id="e-senha" type="password" autocomplete="current-password" maxlength="72" required></label><label class="marcar todo"><input type="checkbox" data-mostrar="e-senha">Mostrar senha</label><p class="erro todo" id="e-erro" role="alert" hidden>E-mail ou senha errados. Esqueceu a senha? Toque em "Esqueci a senha" e enviamos um código para o seu e-mail.</p>
       <div class="todo acoes"><button>Entrar</button><button type="button" class="claro" data-acao="modo-entrada" data-id="esqueci">Esqueci a senha</button></div>
-      <div class="todo primeiro"><p><b>Primeiro acesso?</b> O cadastro é grátis e rápido.</p><button type="button" class="claro" data-acao="modo-entrada" data-id="criar">Criar cadastro</button></div></form>`, foco];
+      <div class="todo primeiro"><p>Ainda não tem cadastro?</p><a class="botao claro" href="./?p=ajuda">Criar cadastro grátis</a></div></form>`, foco];
   },
   async senha() {
     cabecalho('Sua senha', 'Crie sua senha.');
@@ -506,7 +511,8 @@ const telas = {
     const passos = {
       trabalhar: [['Encontre um serviço', 'Veja os anúncios, escolha um e toque para se candidatar. Conte o que você sabe fazer.'], ['Converse pelo chat', 'Combine valor, horário, transporte e comida com quem anunciou.'], ['Feche e faça o serviço', 'Quando contratarem você, chega um aviso e o WhatsApp é liberado. No fim, cada um dá uma nota para o outro.']],
       contratar: [['Anuncie o serviço', `Diga o que precisa, onde, quando e quanto paga. O anúncio passa por uma conferência de 15 a 30 minutos${GRATIS ? '' : ' e você paga por Pix depois de aceito'}.`], ['Escolha a pessoa', 'Veja o perfil e a nota de quem se candidatou e tire as dúvidas pelo chat.'], ['Toque em Contratar', 'A pessoa é avisada e o WhatsApp é liberado para os dois. No fim, cada um dá uma nota para o outro.']] };
-    const botao = { trabalhar: ['./', 'Ver serviços abertos'], contratar: ['./?p=anunciar', 'Criar um anúncio'] }, abre = perfil?.papel === 'contratar' ? 'contratar' : 'trabalhar';
+    const botao = { trabalhar: ['./', 'Ver serviços abertos'], contratar: ['./?p=anunciar', 'Criar um anúncio'] }, pedido = new URLSearchParams(location.search).get('quero'), abre = OBJETIVOS.includes(pedido) ? pedido : OBJETIVOS.includes(perfil?.papel) ? perfil.papel : '';
+    const seguir = k => perfil ? `<a class="botao" href="${botao[k][0]}">${botao[k][1]}</a>` : `<div class="acoes"><button type="button" data-acao="cadastrar" data-id="${k}">${user ? 'Continuar meu cadastro' : `Criar cadastro para ${k}`}</button>${user ? '' : '<a class="botao claro" href="./?p=entrar&login=1">Já tenho cadastro</a>'}</div>`;
     const duvidas = [
       ['É grátis?', `Para quem quer trabalhar, sim: ver os anúncios e se candidatar não custa nada. ${GRATIS ? 'Para quem anuncia, também é grátis no lançamento. Vamos avisar antes de começar a cobrar.' : 'Quem anuncia paga por Pix, só depois que o anúncio é aceito. Os valores estão nas <a href="./?p=regras">Regras de uso</a>.'}`],
       ['Como recebo pelo serviço?', 'Quem contratou paga direto para você, do jeito que os dois combinarem: Pix, dinheiro ou outra forma. O Trampo Certo não recebe nem guarda esse dinheiro. Combine o valor e o dia do pagamento antes de começar.'],
@@ -515,9 +521,9 @@ const telas = {
       ['Como funciona a nota?', 'Depois da contratação, cada um dá de 1 a 5 estrelas para o outro: no mesmo dia no serviço rápido, no último dia da diária e depois de 7 dias no emprego. Os outros veem só a média e o total de avaliações.'],
       ['Preciso ter CNPJ para anunciar?', 'Não. Qualquer pessoa com 18 anos ou mais pode anunciar um serviço. O cadastro de empresa é só para quem tem CNPJ.'],
       ['Como fico sabendo de serviço novo?', 'No Perfil, escolha os trabalhos que você quer e toque em Ativar avisos. O celular avisa quando sair um anúncio.']];
-    return [`<div class="ajuda estreito"><h1>Como funciona</h1><div class="segmento" role="group" aria-label="O que você quer fazer">${[['trabalhar', 'Quero trabalhar'], ['contratar', 'Quero contratar']].map(([k, t]) => `<button type="button" data-acao="ajuda" data-id="${k}" aria-pressed="${k === abre}">${t}</button>`).join('')}</div>
-      ${Object.entries(passos).map(([k, l]) => `<section class="cartao" data-ajuda="${k}" ${k === abre ? '' : 'hidden'}><ol class="passos">${l.map(([t, x]) => `<li><div><h2>${t}</h2><p>${x}</p></div></li>`).join('')}</ol><a class="botao" href="${botao[k][0]}">${botao[k][1]}</a></section>`).join('')}
-      <section class="duvidas"><h2>Dúvidas frequentes</h2>${duvidas.map(([p, r]) => `<details><summary>${p}</summary><p>${r}</p></details>`).join('')}</section></div>`];
+    return [`<div class="ajuda estreito"><h1>Como funciona</h1><p>Escolha uma opção para ver os 3 passos.</p>${escolherObjetivo(abre)}
+      ${Object.entries(passos).map(([k, l]) => `<section class="cartao" data-ajuda="${k}" aria-label="${PAPEIS[k][1]}" ${k === abre ? '' : 'hidden'}><ol class="passos">${l.map(([t, x]) => `<li><div><h2>${t}</h2><p>${x}</p></div></li>`).join('')}</ol>${seguir(k)}</section>`).join('')}
+      <section class="duvidas"><h2>Dúvidas frequentes</h2>${duvidas.map(([p, r]) => `<details><summary>${p}</summary><p>${r}</p></details>`).join('')}</section></div>`, () => { if (pedido && abre) $(`[data-ajuda=${abre}]`).scrollIntoView({ block: 'center' }); }];
   },
   async regras() {
     await carregarAreas().catch(() => { });
@@ -637,7 +643,8 @@ async function abrir() {
   tela.innerHTML = r[0]; scrollTo(0, 0); r[1]?.(); mostrarLogos();
 }
 const voltar = padrao => { const v = sessionStorage.getItem('volta'); sessionStorage.removeItem('volta'); sessionStorage.removeItem('motivo'); return ir('./' + (v ?? padrao)); };
-const carregarPerfil = async () => { perfil = user ? await rpc('meu_perfil') : null; };
+const jaEntrou = () => { try { return !!localStorage.getItem('ja-entrou'); } catch { return false; } };
+const carregarPerfil = async () => { perfil = user ? await rpc('meu_perfil') : null; if (perfil) try { localStorage.setItem('ja-entrou', '1'); } catch { } };
 
 // ===== foto do perfil (arquivo fechado: só abre para a própria pessoa e para quem recebeu a candidatura) =====
 async function mostrarFotos() {
@@ -748,7 +755,15 @@ const acoes = {
   'quiz-todos': () => { document.querySelectorAll('[name=q-avisos]').forEach(x => { x.checked = true; }); ajustarQuiz(); },
   'quiz-frase': (t, b) => { const c = $('#q-sobre'); c.value = (c.value.trim() + (c.value.trim() ? (/[.!?]$/.test(c.value.trim()) ? ' ' : '. ') : '') + t + '.').slice(0, 1500); b.hidden = true; ajustarQuiz(); },
   'baixar-app': () => oferecerApp(),
-  ajuda(k) { apertar('ajuda', k); document.querySelectorAll('[data-ajuda]').forEach(x => { x.hidden = x.dataset.ajuda !== k; }); },
+  // escolher trabalhar ou contratar: abre os passos em Como funciona
+  objetivo(k) {
+    history.replaceState(history.state, '', './?p=ajuda&quero=' + k);
+    document.querySelectorAll('[data-acao=objetivo]').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === k));
+    document.querySelectorAll('[data-ajuda]').forEach(x => { x.hidden = x.dataset.ajuda !== k; });
+    $(`[data-ajuda=${k}]`).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  },
+  // o cadastro já começa com a escolha feita, na pergunta seguinte
+  cadastrar(k) { guardarQuiz({ ...lerQuiz(), papel: k, n: 1 }); if (user) return ir('./?p=perfil'); emailCodigo = ''; entrada = 'criar'; return ir('./?p=entrar'); },
   async avaliar(id, b) { const n = Number(b.dataset.n), y = scrollY; await rpc('avaliar', { qual: id, com: b.dataset.com, estrelas: n }); await abrir(); scrollTo(0, y); dizer(`Nota enviada: ${plural(n, 'estrela', 'estrelas')}. Obrigado!`); },
   'modo-entrada': m => { emailLogin = $('#e-email').value.trim(); entrada = m; return abrir(); },
   'trocar-senha': () => ir('./?p=senha'),
@@ -801,6 +816,7 @@ const acoes = {
 };
 document.addEventListener('click', async e => {
   if (e.target.closest('nav a[href*="p=entrar"]')) { sessionStorage.removeItem('motivo'); sessionStorage.removeItem('volta'); }
+  if (e.target.closest('a[href*="p=entrar"]')) entrada = '';
   if (e.target.closest('#inst-ok')) return instalarApp();
   const ia = e.target.closest('#inst-avisos');
   if (ia) { ia.disabled = true; try { if (await ativarAvisos()) { $('#instalar').close(); tocar(); dizer('Pronto! Os avisos estão ativados neste celular.'); } } catch (x) { console.warn(x); dizer(traduzir(x)); } finally { ia.disabled = false; } return; }

@@ -152,3 +152,9 @@ body:has(.conversa) footer{display:none}
 .ajuda{display:grid;gap:18px}.ajuda .cartao:not([hidden]){display:grid;gap:20px;justify-items:start;padding:22px}
 .passos{list-style:none;margin:0;padding:0;display:grid;gap:20px;counter-reset:passo}.passos li{display:flex;gap:14px;counter-increment:passo}.passos li::before{content:counter(passo);flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--acao);color:#fff;font-weight:700;font-size:20px}.passos h2{font-size:21px;margin:4px 0 4px}
 .duvidas{display:grid;gap:10px;margin-top:10px}.duvidas details{background:var(--card);border-radius:14px}.duvidas summary{padding:15px 18px;min-height:52px;font-weight:600;cursor:pointer}.duvidas details p{padding:0 18px 18px}
+.objetivos{width:100%}.objetivos button.escolha{width:100%;text-align:left;font-weight:400;background:var(--card);color:var(--ink);border:2px solid var(--line)}.objetivos button.escolha>span:last-child{flex:1}.objetivos small{display:block}
+.objetivos button.escolha[aria-pressed=true]{background:var(--acao);border-color:var(--acao);color:#fff}.objetivos [aria-pressed=true] small{color:inherit}
+@media(hover:hover){.objetivos button.escolha:hover:not(:disabled):not([aria-pressed=true]){background:color-mix(in srgb,var(--acao) 12%,var(--card))}}
+@media(min-width:600px){.objetivos{grid-template-columns:1fr 1fr}}
+.novo-aqui{display:grid;gap:14px;padding:22px;margin-bottom:18px}
+.sim-nao{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sim-nao .botao{min-height:60px;font-size:21px;justify-content:center;text-align:center}
