@@ -136,7 +136,7 @@ body:has(.conversa) footer{display:none}
 .curto{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .recusado{display:grid;gap:4px;padding:12px 16px;border-radius:12px;background:color-mix(in srgb,var(--red) 12%,transparent)}.recusado b{color:var(--red)}
 .analise,.pagar{display:grid;gap:8px;padding:14px 16px;border-radius:12px;background:color-mix(in srgb,var(--acao) 10%,transparent)}.pagar{border:1.5px solid var(--acao);background:none}.valor-pix{font-size:30px;font-weight:700;line-height:1.1}.codigo-pix{overflow-wrap:anywhere;font-size:15px;user-select:all;padding:8px 0}
-.conferida{display:inline-block;padding:1px 9px;border-radius:10px;font-size:15px;font-weight:600;color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,transparent)}.para-empresa{margin-top:28px}.para-empresa .botao{justify-self:start}
+.conferida{display:inline-block;padding:1px 9px;border-radius:10px;font-size:15px;font-weight:600;color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,transparent)}
 .logo{display:block;flex:none;width:44px;height:44px;border-radius:10px;object-fit:contain;background:#fff;border:1px solid color-mix(in srgb,var(--line) 45%,transparent)}.logo.grande{width:96px;height:96px;border-radius:14px}
 .de-quem{display:flex;align-items:center;gap:10px;font-weight:600}.de-quem .conferida{white-space:nowrap}
 .vitrine{margin-bottom:24px}.vitrine>div{display:flex;gap:12px;overflow-x:auto;padding:10px 2px 6px;scrollbar-width:none}.vitrine a{flex:none;width:108px;display:grid;justify-items:center;gap:6px;text-decoration:none;font-weight:600;font-size:16px;line-height:1.2;text-align:center;overflow-wrap:anywhere}.vitrine .logo{width:76px;height:76px;border-radius:16px}
@@ -158,3 +158,4 @@ body:has(.conversa) footer{display:none}
 @media(min-width:600px){.objetivos{grid-template-columns:1fr 1fr}}
 .novo-aqui{display:grid;gap:14px;padding:22px;margin-bottom:18px}
 .sim-nao{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sim-nao .botao{min-height:60px;font-size:21px;justify-content:center;text-align:center}
+.escolha .desenho{flex:none;width:38px;text-align:center}

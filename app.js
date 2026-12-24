@@ -247,7 +247,6 @@ const selo = v => v.urgente ? '<span class="selo">Urgente</span>' : '';
 const doc = c => c.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5');
 const conferida = v => v.empresa ? ' <span class="conferida">Empresa verificada</span>' : '';
 const quemAnuncia = v => `<div class="de-quem">${logo(v.marca, v.quem)}<p>${v.pagina ? `<a href="./?p=marca&id=${esc(v.marca)}">${esc(v.quem)}</a>` : esc(v.quem)}${conferida(v)}${v.nota ? `<br>${notaDe(v.nota)}` : ''}</p></div>`;
-const convite = () => '<section class="cartao para-empresa"><div><h2>Tem uma empresa?</h2><p>Cadastre com o CNPJ. Seus anúncios saem com a sua logo e, no plano mensal, com o selo de empresa verificada.</p></div><a class="botao" href="./?p=empresa">Cadastrar empresa</a></section>';
 const resumo = v => `${selo(v)}<h3><a href="./?vaga=${esc(v.id)}">${esc(v.titulo)}</a></h3>${preco(v)}${v.forma === 'rapido' ? `<p class="curto">${esc(v.detalhes)}</p>` : ''}<p>${esc(v.lugar)}. ${quando(v)}.</p><p class="fraco">${ramo(v)}.</p>${inclui(v) ? `<p class="fraco">Inclui ${inclui(v)}.</p>` : ''}${quemAnuncia(v)}${v.total ? `<p class="fraco"><b>${candidatos(v.total)}.</b></p>` : ''}`;
 const candidatos = n => n ? plural(n, 'pessoa já se candidatou', 'pessoas já se candidataram') : 'Ninguém se candidatou ainda. Seja o primeiro';
 const zap = (numero, texto) => `https://wa.me/${numero ? '55' + numero : ''}?text=${encodeURIComponent(texto)}`;
@@ -286,19 +285,21 @@ function erroNascimento(t) {
 }
 const lerQuiz = () => { try { return JSON.parse(sessionStorage.getItem('quiz')) || {}; } catch { return {}; } };
 const guardarQuiz = q => sessionStorage.setItem('quiz', JSON.stringify(q));
-const passosQuiz = q => q.papel === 'contratar' ? ['papel', 'nome', 'zap', 'fim'] : ['papel', 'nome', 'zap', 'voce', 'avisos', 'sobre', 'fim'];
+const passosQuiz = q => q.papel === 'contratar' ? ['papel', 'nome', 'zap', 'sexo', 'como', 'fim'] : ['papel', 'nome', 'zap', 'voce', 'avisos', 'sobre', ...(q.papel === 'ambos' ? ['como'] : []), 'fim'];
 function telaQuiz() {
   const q = lerQuiz(), passos = passosQuiz(q), n = Math.min(q.n || 0, passos.length - 1), passo = passos[n], nome = esc((q.nome || '').split(' ')[0]);
   cabecalho('Seu cadastro', 'Seu cadastro no Trampo Certo.');
   const escolha = (tipo, campo, valor, desenho, titulo, texto, marcado) => `<label class="escolha"><input type="${tipo}" name="${campo}" value="${esc(valor)}" ${marcado ? 'checked' : ''}><span class="desenho" aria-hidden="true">${desenho}</span><span><b>${titulo}</b>${texto ? `<small>${texto}</small>` : ''}</span></label>`;
   const [pergunta, ajuda, corpo, botao] = {
     papel: () => ['O que você procura?', 'Toque em uma opção. Dá para mudar depois.', `<div class="escolhas">${Object.entries(PAPEIS).map(([k, [d, t, x]]) => escolha('radio', 'q-papel', k, d, t, x, q.papel === k)).join('')}</div>`, 'Continuar'],
-    nome: () => ['Como você se chama?', q.papel === 'trabalhar' ? 'Escreva seu nome e sobrenome.' : 'Escreva seu nome. Se for empresa, pode ser o nome dela.', `<input id="q-nome" class="grande" aria-label="Seu nome" required minlength="2" maxlength="60" autocomplete="name" value="${esc(q.nome)}">`, 'Continuar'],
+    nome: () => ['Como você se chama?', q.papel === 'trabalhar' ? 'Escreva seu nome e sobrenome.' : 'Escreva seu nome e sobrenome. Se tiver empresa, ela vem depois.', `<input id="q-nome" class="grande" aria-label="Seu nome" required minlength="2" maxlength="60" autocomplete="name" value="${esc(q.nome)}">`, 'Continuar'],
     zap: () => [`Prazer, ${nome}! Qual é o seu WhatsApp?`, q.papel === 'contratar' ? 'Ele não aparece no anúncio.' : 'Ninguém vê seu número. Ele só aparece para quem contratar você.', `<input id="q-zap" class="grande" aria-label="WhatsApp com DDD" type="tel" inputmode="tel" required maxlength="20" autocomplete="tel" placeholder="(69) 99999-0000" value="${esc(q.zap)}">`, 'Continuar'],
+    sexo: () => ['Qual é o seu sexo?', 'Não aparece nos seus anúncios.', `<div class="escolhas">${Object.entries(SEXOS).map(([k, t]) => escolha('radio', 'q-sexo', k, { feminino: '👩', masculino: '👨', nao: '🙂' }[k], t, '', q.sexo === k)).join('')}</div>`, 'Continuar'],
+    como: () => ['Vai contratar como pessoa física ou empresa?', 'O Serviço rápido é só para pessoa física. Empresas usam Diária ou Emprego.', `<div class="escolhas">${escolha('radio', 'q-como', 'pf', '🙋', 'Pessoa física', 'Os anúncios saem com o seu nome', q.como === 'pf')}${escolha('radio', 'q-como', 'pj', '🏢', 'Empresa', 'Você coloca o CNPJ e a gente busca os dados', q.como === 'pj')}</div>`, 'Continuar'],
     voce: () => ['Seu sexo e sua idade', 'Quem anunciou vê isso quando você se candidata.', `<div class="escolhas">${Object.entries(SEXOS).map(([k, t]) => escolha('radio', 'q-sexo', k, { feminino: '👩', masculino: '👨', nao: '🙂' }[k], t, '', q.sexo === k)).join('')}</div><label>Data de nascimento<input id="q-nasc" class="grande nasc" inputmode="numeric" required maxlength="10" autocomplete="off" placeholder="dia/mês/ano" value="${esc(q.nasc)}"></label><p class="fraco">Só a idade aparece, nunca a data.</p>`, 'Continuar'],
     avisos: () => ['Que tipo de trabalho você quer?', 'Pode marcar vários. ' + (LOCAL || window.CONFIG?.chaveAvisos ? 'A gente avisa quando aparecer um novo.' : 'Em breve, a gente avisa no celular quando aparecer um novo.'), `<div class="escolhas duas">${areas.map(({ area: t, servicos: s }) => escolha('checkbox', 'q-avisos', t, desenho(t), esc(t), esc(s.slice(0, 3).join(', ')), q.avisos?.includes(t))).join('')}</div><button type="button" class="claro" data-acao="quiz-todos">Marcar todos</button>`, 'Continuar'],
     sobre: () => ['Fale um pouco sobre você', 'Onde já trabalhou e por quanto tempo? O que sabe fazer? É isso que ajuda você a ser escolhido.', `<div class="frases">${FRASES.map(f => `<button type="button" class="claro" data-acao="quiz-frase" data-id="${f}">+ ${f}</button>`).join('')}</div><textarea id="q-sobre" aria-label="Sobre você" rows="6" maxlength="1500" placeholder="Ex.: Trabalhei dois anos em mercado e faço faxina em casas.">${esc(q.sobre)}</textarea><p class="fraco">Não escreva CPF nem endereço.</p>`, 'Continuar'],
-    fim: () => [`Falta só confirmar, ${nome}!`, 'O Trampo Certo é só para maiores de idade.', `<label class="escolha"><input id="q-aceito" type="checkbox" required><span><b>Tenho 18 anos ou mais</b><small>E aceito as <a href="./?p=regras" target="_blank">regras de uso</a> e a <a href="./?p=privacidade" target="_blank">política de privacidade</a>.</small></span></label>`, 'Concluir cadastro'],
+    fim: () => [`Falta só confirmar, ${nome}!`, 'O Trampo Certo é só para maiores de idade.', `<label class="escolha"><input id="q-aceito" type="checkbox" required><span><b>Tenho 18 anos ou mais</b><small>E aceito as <a href="./?p=regras" target="_blank">regras de uso</a> e a <a href="./?p=privacidade" target="_blank">política de privacidade</a>.</small></span></label>`, q.papel !== 'trabalhar' && q.como === 'pj' ? 'Continuar para o CNPJ' : 'Concluir cadastro'],
   }[passo]();
   return [`<form id="f-quiz" class="quiz" data-passo="${passo}"><div class="andamento"><p class="fraco">Pergunta ${n + 1} de ${passos.length}</p><progress max="${passos.length}" value="${n + 1}" aria-label="Andamento do cadastro"></progress></div>
     <h1>${pergunta}</h1><p class="fraco">${ajuda}</p>${corpo}
@@ -309,13 +310,15 @@ function ajustarQuiz() {
   const f = $('#f-quiz'); if (!f) return;
   const vazio = f.dataset.passo === 'avisos' ? !f.querySelector('[name=q-avisos]:checked') : f.dataset.passo === 'sobre' ? !$('#q-sobre').value.trim() : null;
   if (vazio !== null) $('#q-ir').textContent = vazio ? 'Pular' : 'Continuar';
-  if (f.dataset.passo === 'papel') $('#q-ir').disabled = !f.querySelector(':checked');
+  if (['papel', 'sexo', 'como'].includes(f.dataset.passo)) $('#q-ir').disabled = !f.querySelector(':checked');
 }
 function anotarQuiz() { // guarda o que está na tela, para não perder ao voltar ou atualizar
   const f = $('#f-quiz'), q = lerQuiz(); if (!f) return q;
   if (f.dataset.passo === 'papel') q.papel = f.querySelector(':checked')?.value;
   if ($('#q-nome')) q.nome = $('#q-nome').value.trim();
   if ($('#q-zap')) q.zap = $('#q-zap').value.trim();
+  if (f.dataset.passo === 'sexo') q.sexo = f.querySelector(':checked')?.value;
+  if (f.dataset.passo === 'como') q.como = f.querySelector(':checked')?.value;
   if (f.dataset.passo === 'avisos') q.avisos = [...f.querySelectorAll(':checked')].map(x => x.value);
   if ($('#q-nasc')) { q.sexo = f.querySelector(':checked')?.value; q.nasc = $('#q-nasc').value; }
   if ($('#q-sobre')) q.sobre = $('#q-sobre').value.trim();
@@ -356,7 +359,7 @@ const telas = {
       ${perfil || jaEntrou() ? '' : '<a class="primeira-vez" href="./?p=ajuda"><span><b>Primeira vez aqui?</b> Veja como funciona em 3 passos</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>'}
       ${destaque.length ? `<section class="vitrine"><h2>Empresas em destaque</h2><div>${destaque.map(e => `<a href="./?p=marca&id=${esc(e.codigo)}">${logo(e.codigo, e.nome)}<span>${esc(e.nome)}</span></a>`).join('')}</div></section>` : ''}
       <div class="topo"><h2 id="titulo-lista"></h2><p class="fraco" id="conta" aria-live="polite"></p><button type="button" class="link" id="limpar" data-acao="limpar-filtros">Limpar filtros</button></div>
-      <div class="grade" id="lista"></div>${convite()}`, () => { listarServicos(); filtrar(); }];
+      <div class="grade" id="lista"></div>`, () => { listarServicos(); filtrar(); }];
   },
   async vaga(id) {
     vagas = await rpc('vagas_abertas');
@@ -411,7 +414,7 @@ const telas = {
         <div class="todo foto-campo" data-ver="trabalhar"><span class="avatar"><span aria-hidden="true">${iniciais(p.nome)}</span><img id="p-foto-ver" alt="Sua foto" ${p.foto ? `data-foto="${esc(user.id)}"` : ''} hidden></span><div><label class="botao claro" for="p-foto">${p.foto ? 'Trocar foto' : 'Colocar foto'}</label><input id="p-foto" class="escondido" type="file" accept="image/*">${p.foto ? '<button type="button" class="link" data-acao="apagar-foto">Apagar foto</button>' : ''}<small>Só quem receber sua candidatura vê.</small></div></div>
         <label>Nome<input id="p-nome" required minlength="2" maxlength="60" autocomplete="name" value="${esc(p.nome)}"></label>
         <label>WhatsApp com DDD<input id="p-zap" type="tel" required maxlength="20" autocomplete="tel" placeholder="(69) 99999-0000" value="${p.whatsapp ? esc(fone(p.whatsapp)) : ''}"></label>
-        <label data-ver="trabalhar">Sexo<select id="p-sexo" required><option value="">Escolha</option>${Object.entries(SEXOS).map(([k, t]) => `<option value="${k}" ${p.sexo === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label>Sexo<select id="p-sexo"><option value="">Escolha</option>${Object.entries(SEXOS).map(([k, t]) => `<option value="${k}" ${p.sexo === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label data-ver="trabalhar">Data de nascimento<input id="p-nasc" class="nasc" inputmode="numeric" required maxlength="10" autocomplete="off" placeholder="dia/mês/ano" value="${esc((p.nascimento || '').split('-').reverse().join('/'))}"><small>Só a idade aparece para quem anunciou.</small></label>
         <fieldset class="todo"><legend>O que você procura?</legend>${Object.entries(PAPEIS).map(([k, [, n]]) => `<label class="marcar"><input type="radio" name="papel" value="${k}" ${p.papel === k ? 'checked' : ''}>${n}</label>`).join('')}</fieldset></section>
       <section class="form" data-ver="trabalhar"><h2 class="todo">Seu trabalho</h2>
@@ -431,17 +434,18 @@ const telas = {
   },
   async empresa() {
     cabecalho('Minha empresa', 'Cadastre sua empresa com o CNPJ.'); await carregarAreas(); logoNova = '';
+    const cadastro = !!sessionStorage.getItem('cadastro-empresa'), depois = cadastro ? '<button type="button" class="claro" data-acao="empresa-depois">Deixar para depois</button>' : '';
     const e = achada ? { cnpj: achada.cnpj, dados: achada, nome: achada.fantasia || achada.razao, telefone: achada.telefone, email: achada.email, nova: true } : await rpc('minha_empresa');
-    if (!e) return [`<form id="f-cnpj" class="form estreito"><h1 class="todo">Cadastrar empresa</h1><p class="todo">Digite o CNPJ. A gente busca o nome, o endereço, o telefone e o e-mail na Receita. MEI também pode.</p>
-      <label class="todo">CNPJ<input id="n-cnpj" class="grande" required minlength="14" maxlength="18" autocomplete="off" autocapitalize="characters" placeholder="00.000.000/0000-00"></label><button class="todo">Buscar empresa</button></form>`, () => $('#n-cnpj').focus()];
+    if (!e) return [`<form id="f-cnpj" class="form estreito"><h1 class="todo">${cadastro ? 'Qual é o CNPJ da sua empresa?' : 'Cadastrar empresa'}</h1><p class="todo">Digite o CNPJ. A gente busca o nome, o endereço, o telefone e o e-mail na Receita. MEI também pode.</p>
+      <label class="todo">CNPJ<input id="n-cnpj" class="grande" required minlength="14" maxlength="18" autocomplete="off" autocapitalize="characters" placeholder="00.000.000/0000-00"></label><div class="todo acoes"><button>Buscar empresa</button>${depois}</div></form>`, () => $('#n-cnpj').focus()];
     const d = e.dados, linha = (nome, valor) => valor ? `<div><dt>${nome}</dt><dd>${esc(valor)}</dd></div>` : '', ativa = d.situacao === 'ATIVA';
     const estado = e.nova ? '' : { analise: '<div class="analise"><b>Em conferência</b><p>Vamos confirmar que a empresa é sua. Você já pode anunciar com o nome dela.</p></div>', conferida: `<p class="bom">Cadastro aprovado. A logo aparece nos anúncios feitos com o nome dela.${e.plano?.ativo ? ' O selo de verificada também.' : ''}</p>`, recusada: `<div class="recusado"><b>Cadastro não aprovado</b><p class="texto">${esc(e.motivo || 'Não conseguimos confirmar que a empresa é sua.')}</p><p>Corrija os dados e envie de novo.</p></div>` }[e.estado];
-    return [`<div class="perfil estreito"><section class="cartao"><h1>${esc(e.nome)}</h1>${estado}<h2>Dados da Receita</h2><dl class="dados">${linha('CNPJ', doc(e.cnpj))}${linha('Razão social', d.razao)}${linha('Nome fantasia', d.fantasia)}${linha('Situação', d.situacao[0] + d.situacao.slice(1).toLowerCase())}${linha('Atividade', d.atividade)}${linha('Endereço', d.endereco)}${linha('Cidade', d.cidade)}</dl></section>
+    return [`<div class="perfil estreito"><section class="cartao"><h1>${esc(e.nome)}</h1>${estado}${e.nova ? '<p>Confira se está tudo certo. O nome, o telefone e o e-mail você pode mudar logo abaixo.</p>' : ''}<h2>Dados da Receita</h2><dl class="dados">${linha('CNPJ', doc(e.cnpj))}${linha('Razão social', d.razao)}${linha('Nome fantasia', d.fantasia)}${linha('Situação', d.situacao[0] + d.situacao.slice(1).toLowerCase())}${linha('Atividade', d.atividade)}${linha('Endereço', d.endereco)}${linha('Cidade', d.cidade)}</dl></section>
       ${ativa ? `<form id="f-empresa" class="form" data-id="${esc(e.cnpj)}"><h2 class="todo">Logo, nome e contato</h2><div class="todo foto-campo"><img id="n-logo-ver" class="logo grande" alt="Logo da empresa" ${e.logo ? `src="${esc(e.logo)}"` : 'hidden'}><div><label class="botao claro" for="n-logo">${e.logo ? 'Trocar logo' : 'Colocar logo'}</label><input id="n-logo" class="escondido" type="file" accept="image/*"><small>Obrigatória. Não tem logo? Use uma foto da fachada.</small></div></div><label class="todo">Nome que aparece nos anúncios<input id="n-nome" required minlength="2" maxlength="60" value="${esc(e.nome.slice(0, 60))}"></label>
         <label>Telefone da empresa<input id="n-tel" type="tel" required maxlength="20" value="${esc(e.telefone ? fone(e.telefone) : '')}"></label><label>E-mail da empresa<input id="n-email" type="email" required maxlength="120" value="${esc(e.email)}"></label>
         <p class="fraco todo">Nos anúncios aparecem só o nome e a logo. Trocar um dos dois passa por nova conferência. CNPJ, endereço, telefone e e-mail ficam com você e com o responsável pelo app, que confere o cadastro.</p>
         ${e.nova ? '<label class="marcar todo"><input type="checkbox" required><span>Sou responsável por esta empresa ou tenho autorização para cadastrar.</span></label>' : ''}<button class="todo">${e.nova ? 'Cadastrar empresa' : 'Salvar'}</button></form>` : '<div class="recusado"><b>Este CNPJ não está ativo na Receita</b><p>Só empresas ativas podem se cadastrar.</p></div>'}
-      ${e.nova || e.estado === 'recusada' ? '' : verPlanos(e)}<section class="cartao conta">${e.nova ? '<button type="button" data-acao="outro-cnpj">Buscar outro CNPJ</button>' : '<a class="botao" href="./?p=anunciar">Anunciar pela empresa</a><button type="button" class="perigo" data-acao="excluir-empresa">Excluir empresa</button>'}</section></div>`];
+      ${e.nova || e.estado === 'recusada' ? '' : verPlanos(e)}<section class="cartao conta">${e.nova ? '<button type="button" data-acao="outro-cnpj">Não é esta empresa? Buscar outro CNPJ</button>' + depois : '<a class="botao" href="./?p=anunciar">Anunciar pela empresa</a><button type="button" class="perigo" data-acao="excluir-empresa">Excluir empresa</button>'}</section></div>`];
   },
   async pronto() {
     cabecalho('Cadastro pronto', 'Seu cadastro está pronto.');
@@ -519,7 +523,7 @@ const telas = {
       ['Quem vê meu WhatsApp?', 'Seu número não aparece no anúncio nem na candidatura. Ele só é liberado entre você e a outra pessoa quando a contratação é fechada. O responsável pelo app vê o contato de quem anuncia, para conferir.'],
       ['Preciso pagar para conseguir uma vaga?', 'Não. Se alguém pedir dinheiro, não pague. Abra o anúncio ou a conversa e toque em Denunciar.'],
       ['Como funciona a nota?', 'Depois da contratação, cada um dá de 1 a 5 estrelas para o outro: no mesmo dia no serviço rápido, no último dia da diária e depois de 7 dias no emprego. Os outros veem só a média e o total de avaliações.'],
-      ['Preciso ter CNPJ para anunciar?', 'Não. Qualquer pessoa com 18 anos ou mais pode anunciar um serviço. O cadastro de empresa é só para quem tem CNPJ.'],
+      ['Preciso ter CNPJ para anunciar?', 'Não. Qualquer pessoa com 18 anos ou mais pode anunciar um serviço. No cadastro, você escolhe se vai contratar como pessoa física ou como empresa. Só empresa precisa de CNPJ, e MEI também pode.'],
       ['Como fico sabendo de serviço novo?', 'No Perfil, escolha os trabalhos que você quer e toque em Ativar avisos. O celular avisa quando sair um anúncio.']];
     return [`<div class="ajuda estreito"><h1>Como funciona</h1><p>Escolha uma opção para ver os 3 passos.</p>${escolherObjetivo(abre)}
       ${Object.entries(passos).map(([k, l]) => `<section class="cartao" data-ajuda="${k}" aria-label="${PAPEIS[k][1]}" ${k === abre ? '' : 'hidden'}><ol class="passos">${l.map(([t, x]) => `<li><div><h2>${t}</h2><p>${x}</p></div></li>`).join('')}</ol>${seguir(k)}</section>`).join('')}
@@ -538,7 +542,7 @@ const telas = {
   async privacidade() {
     cabecalho('Privacidade', 'Como o Trampo Certo usa seus dados.', '?p=privacidade');
     return [`<article class="leitura estreito"><h1>Privacidade</h1>${dono()}
-      <h2>O que guardamos</h2><ul><li>E-mail, senha (guardada em código, ninguém consegue ler), nome, WhatsApp e, se for o caso, nome da empresa.</li><li>De quem cadastra empresa: CNPJ e os dados públicos dela na Receita (nome, atividade, endereço, telefone e e-mail), além da logo.</li><li>De quem marca o local do serviço: o ponto no mapa. O app só lê a localização quando você toca no botão, e o ponto é apagado se você tirar ou excluir a conta.</li><li>Foto e descrição, se você quiser informar.</li><li>Sexo (se quiser dizer) e data de nascimento de quem quer trabalhar. Para quem anunciou, aparece só a idade.</li><li>Seus anúncios, candidaturas, mensagens e denúncias.</li><li>As notas que você deu e recebeu depois dos serviços.</li><li>Quantos celulares têm o app, com um número sorteado que não mostra de quem é.</li></ul>
+      <h2>O que guardamos</h2><ul><li>E-mail, senha (guardada em código, ninguém consegue ler), nome, WhatsApp e, se for o caso, nome da empresa.</li><li>De quem cadastra empresa: CNPJ e os dados públicos dela na Receita (nome, atividade, endereço, telefone e e-mail), além da logo.</li><li>De quem marca o local do serviço: o ponto no mapa. O app só lê a localização quando você toca no botão, e o ponto é apagado se você tirar ou excluir a conta.</li><li>Foto e descrição, se você quiser informar.</li><li>Sexo, se quiser dizer. Não aparece nos anúncios, só para quem recebe sua candidatura.</li><li>Data de nascimento de quem quer trabalhar. Para quem anunciou, aparece só a idade.</li><li>Seus anúncios, candidaturas, mensagens e denúncias.</li><li>As notas que você deu e recebeu depois dos serviços.</li><li>Quantos celulares têm o app, com um número sorteado que não mostra de quem é.</li></ul>
       <h2>Para que usamos</h2><p>Para você entrar no app, publicar anúncios e se candidatar, e para evitar golpes. Não vendemos seus dados.</p>
       <h2>Quem vê</h2><ul><li>O anúncio aprovado é público, inclusive no Google. O WhatsApp e o e-mail de quem anuncia não aparecem nele. O WhatsApp e o ponto exato no mapa só aparecem para quem foi contratado. A quantidade de candidatos aparece, mas não quem são.</li><li>Seu nome, foto, sexo, idade e descrição só aparecem para quem anunciou a vaga em que você se candidatou. Seu WhatsApp e e-mail só aparecem para essa pessoa se ela contratar você.</li><li>A média das suas notas e o total de avaliações aparecem nos seus anúncios, que são públicos, e para quem recebe sua candidatura ou conversa com você. Não mostramos quem deu cada nota, mas, com poucas avaliações, dá para imaginar.</li><li>As mensagens só aparecem para as duas pessoas da conversa. Se uma delas denunciar, o responsável recebe uma cópia para conferir.</li><li>O responsável pelo app vê os anúncios, as denúncias e o contato de quem anunciou.</li><li>Da empresa cadastrada, aparecem nos anúncios só o nome e o selo. O responsável pelo app vê os outros dados para conferir. O CNPJ é enviado a serviços públicos de consulta (BrasilAPI, Minha Receita e CNPJ.ws).</li><li>Usamos empresas de tecnologia para hospedar o app, guardar os dados e enviar os códigos por e-mail. Elas podem usar servidores fora do Brasil.</li></ul>
       <h2>Por quanto tempo</h2><p>Enquanto sua conta existir. Anúncios fora do ar são apagados depois de cerca de 6 meses, junto com as candidaturas e conversas. Retirar a candidatura também apaga a conversa. As notas ficam até uma das duas contas ser excluída. A cópia de uma conversa denunciada fica até o anúncio ser apagado.</p>
@@ -593,7 +597,7 @@ function ajustarPerfil() {
   const f = $('#f-perfil'); if (!f) return;
   const trabalha = f.papel.value !== 'contratar', pj = trabalha && $('#p-pj').checked;
   f.querySelectorAll('[data-ver]').forEach(x => { x.hidden = !(x.dataset.ver === 'trabalhar-pj' ? pj : trabalha); });
-  $('#p-sexo').disabled = $('#p-nasc').disabled = !trabalha; // campo escondido não pode travar o Salvar
+  $('#p-sexo').required = trabalha; $('#p-nasc').disabled = !trabalha; // campo escondido não pode travar o Salvar
   f.querySelectorAll('.p-empresa').forEach(x => { x.required = !(x.disabled = !pj); });
 }
 function ajustarValor() { // a combinar não pede valor
@@ -689,13 +693,15 @@ const envios = {
   async 'f-quiz'(f) {
     const q = anotarQuiz(), passos = passosQuiz(q), passo = f.dataset.passo;
     if (passo === 'papel' && !q.papel) return dizer('Toque em uma opção para continuar.');
-    if (passo === 'nome' && q.nome.length < 2) return dizer('Escreva seu nome para continuar.');
+    if (passo === 'nome' && !/\S{2,}\s+\S/.test(q.nome)) return dizer('Escreva seu nome e sobrenome para continuar.');
     if (passo === 'zap' && !/^(55)?[1-9]\d{9,10}$/.test(q.zap.replace(/\D/g, ''))) return dizer('Confira o WhatsApp: escreva o DDD e o número.');
+    if (['sexo', 'como'].includes(passo) && !q[passo]) return dizer('Toque em uma opção para continuar.');
     if (passo === 'voce') { if (!q.sexo) return dizer('Toque em uma opção para continuar.'); const erro = erroNascimento(q.nasc); if (erro) return dizer(erro); }
     if (passo !== 'fim') { q.n = passos.indexOf(passo) + 1; guardarQuiz(q); $("#msg").hidden = true; return abrir(); }
     const trab = q.papel !== 'contratar';
-    await rpc('salvar_perfil', { p: { nome: q.nome, whatsapp: q.zap, papel: q.papel, sobre: trab ? q.sobre || '' : '', sexo: trab ? q.sexo || '' : '', nascimento: trab ? lerNascimento(q.nasc || '') : '', avisos: trab ? q.avisos || [] : [], aceito: $('#q-aceito').checked } });
-    sessionStorage.removeItem('quiz'); await carregarPerfil(); await ir('./?p=pronto', true);
+    await rpc('salvar_perfil', { p: { nome: q.nome, whatsapp: q.zap, papel: q.papel, sobre: trab ? q.sobre || '' : '', sexo: q.sexo || '', nascimento: trab ? lerNascimento(q.nasc || '') : '', avisos: trab ? q.avisos || [] : [], aceito: $('#q-aceito').checked } });
+    const pj = q.papel !== 'trabalhar' && q.como === 'pj'; if (pj) sessionStorage.setItem('cadastro-empresa', '1'); else sessionStorage.removeItem('cadastro-empresa');
+    sessionStorage.removeItem('quiz'); await carregarPerfil(); await ir(pj ? './?p=empresa' : './?p=pronto', true);
   },
   async 'f-perfil'(f) {
     const papel = f.papel.value, trabalha = papel !== 'contratar';
@@ -723,7 +729,7 @@ const envios = {
   async 'f-empresa'(f) {
     if (!logoNova && !$('#n-logo-ver').getAttribute('src')) { $('#n-logo').focus(); return dizer('Coloque a logo da empresa.'); }
     const nova = !!achada; await rpc('salvar_empresa', { p: { cnpj: f.dataset.id, nome: $('#n-nome').value, telefone: $('#n-tel').value, email: $('#n-email').value, logo: logoNova } });
-    avisarPainel(); achada = null; await abrir(); dizer(nova ? 'Empresa cadastrada. Agora a gente confere os dados.' : 'Dados da empresa salvos.');
+    avisarPainel(); achada = null; const cadastro = sessionStorage.getItem('cadastro-empresa'); sessionStorage.removeItem('cadastro-empresa'); await (cadastro ? ir('./?p=pronto', true) : abrir()); dizer(nova ? 'Empresa cadastrada. Agora a gente confere os dados.' : 'Dados da empresa salvos.');
   },
   async 'f-mensagem'() {
     const c = $('#m-texto'), texto = c.value.trim(); if (!texto) return;
@@ -769,7 +775,7 @@ const acoes = {
   'trocar-senha': () => ir('./?p=senha'),
   'outro-email': () => { emailCodigo = ''; return abrir(); },
   async 'ativar-avisos'() { if (await ativarAvisos()) { await Promise.all([mostrarEstadoAvisos(), mostrarConvite()]); tocar(); dizer('Pronto! Os avisos estão ativados neste celular.'); } },
-  async sair() { await desativarAvisos(); await sb.auth.signOut(); user = perfil = null; minhas = new Set(); proprios = new Set(); sessionStorage.removeItem('volta'); sessionStorage.removeItem('quiz'); await ir('./'); dizer('Você saiu da conta.'); },
+  async sair() { await desativarAvisos(); await sb.auth.signOut(); user = perfil = null; minhas = new Set(); proprios = new Set(); achada = null; ['volta', 'quiz', 'cadastro-empresa'].forEach(k => sessionStorage.removeItem(k)); await ir('./'); dizer('Você saiu da conta.'); },
   async 'excluir-conta'() {
     if (!await perguntar('Excluir sua conta?', 'Seu perfil, foto, anúncios, candidaturas e conversas serão apagados. Não dá para desfazer.', 'Excluir tudo')) return;
     if (perfil.foto) certo(await sb.storage.from('fotos').remove([user.id + '/foto.jpg']));
@@ -783,6 +789,7 @@ const acoes = {
     const m = await rpc('contratar', { qual: id, com }); sb.functions?.invoke('avisar-vaga', { body: { mensagem: m } }).catch(() => { });
     await abrir(); dizer(`Pronto! Você contratou ${nome}.`);
   },
+  'empresa-depois': () => { achada = null; sessionStorage.removeItem('cadastro-empresa'); return ir('./?p=pronto', true); },
   async 'outro-cnpj'() { achada = null; await abrir(); },
   async 'usar-ponto'() {
     if (!navigator.geolocation) return dizer('Este navegador não informa a localização. Use a opção "Não estou no local".');
