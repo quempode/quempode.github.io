@@ -76,36 +76,46 @@ function tocar() {
   }));
 }
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.chegou) { tocar(); atualizarNovas(); if ($('#mensagens')) buscarMensagens().catch(() => { }); } });
-// logo depois da permissão, o serviço de notificações do celular às vezes falha na primeira vez: tenta até 4 vezes antes de desistir
-async function inscrever(reg) {
-  for (let n = 1; ; n++) {
-    try { return await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(window.CONFIG.chaveAvisos) }); }
-    catch (e) {
-      console.warn(e); if (n === 4) throw Object.assign(new Error(`O celular não conseguiu ativar as notificações agora. Confira a internet e tente de novo. (${e.name})`), { code: 'P0001' });
-      await new Promise(r => setTimeout(r, n * 1000));
-    }
+// ===== ligar as notificações =====
+// O celular tem uma ligação só, que serve para qualquer conta: ao sair, ela fica guardada e só deixa de valer para aquela conta.
+// Criar uma nova é a parte que às vezes falha no Android, então reaproveitamos a que existe e, se faltar, tentamos sozinhos.
+let avisosLigados = false, ligandoAvisos = null, avisosDepois = 0;
+const permitiuAvisos = () => LOCAL ? !!localStorage.getItem('aviso-teste') : podeAvisar() && Notification.permission === 'granted';
+const PASSOS = () => instalado() ? 'As notificações estão bloqueadas neste celular. Segure o dedo no ícone do Trampo Certo, toque em "Informações do app", depois em "Notificações", e ligue. Volte aqui: os avisos ligam sozinhos.' : 'As notificações estão bloqueadas neste navegador. Toque no desenho ao lado do endereço, depois em "Permissões" e "Notificações", e escolha Permitir. Volte aqui: os avisos ligam sozinhos.';
+async function inscrever() {
+  if (LOCAL) return { endpoint: localStorage.getItem('aviso-teste'), keys: { p256dh: 'chave-de-teste-123', auth: 'segredo-teste' } };
+  for (const espera of [1, 2, 3, 5, 8, 13, 0]) {
+    try { const { pushManager: pm } = await navigator.serviceWorker.ready; return (await pm.getSubscription() || await pm.subscribe({ userVisibleOnly: true, applicationServerKey: b64(window.CONFIG.chaveAvisos) })).toJSON(); }
+    catch (e) { console.warn(e); if (!espera) throw e; await new Promise(r => setTimeout(r, espera * 1000)); }
   }
 }
-async function ativarAvisos() {
-  if (LOCAL) { // teste no computador: finge um celular
-    const endpoint = 'https://teste.local/' + crypto.randomUUID();
-    await rpc('salvar_inscricao', { p: { endpoint, keys: { p256dh: 'chave-de-teste-123', auth: 'segredo-teste' } } }); localStorage.setItem('aviso-teste', endpoint); return true;
-  }
-  if (!podeAvisar()) { dizer(ehIphone() && !instalado() ? 'No iPhone, instale o app na tela de início e abra por lá para ativar os avisos.' : 'Este navegador não recebe avisos. Tente pelo Chrome.'); return false; }
-  if (await Notification.requestPermission() !== 'granted') { dizer(instalado() ? 'As notificações ficaram bloqueadas. Para liberar, abra as configurações do celular, procure Trampo Certo e permita notificações.' : 'Os avisos ficaram bloqueados. Para liberar, toque no cadeado ao lado do endereço e permita notificações.'); return false; }
-  const sub = await inscrever(await navigator.serviceWorker.ready);
-  await rpc('salvar_inscricao', { p: sub.toJSON() }); return true;
+// só o tipo do erro, sem nenhum dado da pessoa, para achar o defeito nos registros
+const contarFalha = e => { if (!LOCAL) sb.functions?.invoke('avisar-vaga?falha=' + encodeURIComponent(`app ${e?.name}: ${String(e?.message).slice(0, 90)}`), { method: 'GET' }).catch(() => { }); };
+function ligarAvisos() { // roda por trás e nunca duas vezes ao mesmo tempo
+  return ligandoAvisos ||= (async () => {
+    const de = user?.id;
+    try { const p = await inscrever(); if (user?.id === de && perfil) { await rpc('salvar_inscricao', { p }); avisosLigados = user?.id === de; } }
+    catch (e) { console.warn(e); avisosDepois = Date.now() + 60000; contarFalha(e); }
+    ligandoAvisos = null; if (user?.id !== de) conferirAvisos();
+    mostrarEstadoAvisos(); mostrarConvite(); return avisosLigados;
+  })();
 }
-async function desativarAvisos() {
-  const s = await avisoDoAparelho(); if (!s) return;
+// quem já permitiu não precisa tocar em nada: ao abrir, entrar na conta ou voltar para o app, liga sozinho
+function conferirAvisos() { if (perfil && !avisosLigados && Date.now() > avisosDepois && permitiuAvisos()) { $('#dlg-avisos').close(); ligarAvisos(); } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') conferirAvisos(); });
+async function pedirPermissao() { // devolve '' quando permitiu, ou o que falta fazer
+  if (LOCAL) { if (!localStorage.getItem('aviso-teste')) localStorage.setItem('aviso-teste', 'https://teste.local/' + crypto.randomUUID()); return ''; }
+  if (!podeAvisar()) return ehIphone() && !instalado() ? 'No iPhone, instale o app na tela de início e abra por lá para ativar os avisos.' : 'Este navegador não recebe avisos. Tente pelo Chrome.';
+  const r = await Notification.requestPermission(); return r === 'granted' ? '' : r === 'denied' ? PASSOS() : 'Quando o celular perguntar, toque em "Permitir".';
+}
+async function desativarAvisos() { // ao sair da conta: o celular deixa de receber os avisos dela
+  const s = await avisoDoAparelho(); avisosLigados = false; if (!s) return;
   try { await rpc('apagar_inscricao', { qual: LOCAL ? s : s.endpoint }); } catch { }
-  if (LOCAL) localStorage.removeItem('aviso-teste'); else await s.unsubscribe().catch(() => { });
 }
 async function mostrarEstadoAvisos() {
   const el = $('#p-avisos-estado'); if (!el) return;
-  const ativo = !!(await avisoDoAparelho()), b = $('[data-acao="ativar-avisos"]');
-  b.hidden = ativo || !podeAvisar();
-  el.textContent = ativo ? 'Avisos ativados neste celular.' : podeAvisar() ? 'Os avisos ainda não estão ativados neste celular.'
+  const sim = permitiuAvisos(), b = $('.perfil [data-acao="ativar-avisos"]'); if (b) b.hidden = sim || !podeAvisar();
+  el.textContent = avisosLigados ? 'Avisos ativados neste celular.' : sim ? 'Você já permitiu. Estamos ligando os avisos, pode continuar usando o app.' : podeAvisar() ? !LOCAL && Notification.permission === 'denied' ? PASSOS() : 'Os avisos ainda não estão ativados neste celular.'
     : ehIphone() && !instalado() ? 'No iPhone, os avisos funcionam depois de instalar o app na tela de início.' : 'Este navegador não recebe avisos.';
 }
 function oferecerApp() {
@@ -129,7 +139,7 @@ async function instalarApp() {
 let perguntouAvisos = false;
 async function perguntarAvisos(p) {
   if (perguntouAvisos || !perfil || !instalado() || !podeAvisar() || !['inicio', 'pronto', 'meus', 'avisos', 'vaga'].includes(p) || localStorage.getItem('avisos-negou')) return;
-  if (!LOCAL && Notification.permission === 'denied' || await avisoDoAparelho() || document.querySelector('dialog[open]')) return;
+  if (permitiuAvisos() || !LOCAL && Notification.permission === 'denied' || document.querySelector('dialog[open]')) return;
   perguntouAvisos = true;
   $('#avi-p').textContent = perfil.papel === 'contratar' ? 'Saiba na hora quando alguém se candidatar ou mandar mensagem.' : 'Saiba na hora quando sair uma diária ou vaga de emprego para você, ou chegar mensagem.';
   $('#dlg-avisos').showModal();
@@ -250,8 +260,8 @@ async function buscarMensagens() {
 }
 // convite para ligar os avisos neste celular (some quando já estão ligados)
 const CONVITE = '<div class="convite" id="convite" hidden><p>Quer receber aviso quando chegar mensagem ou resposta do seu anúncio?</p><button type="button" data-acao="ativar-avisos">Ativar avisos</button></div>';
-async function mostrarConvite() { const c = $('#convite'); if (c) c.hidden = !podeAvisar() || !!(await avisoDoAparelho()); }
-setInterval(() => { if (document.visibilityState === 'visible') atualizarNovas(); }, 60000);
+async function mostrarConvite() { const c = $('#convite'); if (c) c.hidden = !podeAvisar() || permitiuAvisos(); }
+setInterval(() => { if (document.visibilityState === 'visible') { atualizarNovas(); conferirAvisos(); } }, 60000);
 
 function menu(p) {
   const itens = [['', 'Início', 'inicio'], ['anunciar', 'Anunciar', 'anunciar'], ['meus', 'Meus', 'meus'], user ? ['perfil', 'Perfil', 'perfil'] : ['entrar', 'Entrar', 'perfil']];
@@ -731,7 +741,7 @@ const trocarVersao = () => {
 };
 const voltar = padrao => { const v = sessionStorage.getItem('volta'); sessionStorage.removeItem('volta'); sessionStorage.removeItem('motivo'); return ir('./' + (v ?? padrao)); };
 const jaEntrou = () => { try { return !!localStorage.getItem('ja-entrou'); } catch { return false; } };
-const carregarPerfil = async () => { perfil = user ? await rpc('meu_perfil') : null; if (perfil) try { localStorage.setItem('ja-entrou', '1'); } catch { } };
+const carregarPerfil = async () => { perfil = user ? await rpc('meu_perfil') : null; if (perfil) try { localStorage.setItem('ja-entrou', '1'); } catch { } conferirAvisos(); };
 
 // ===== foto do perfil (arquivo fechado: só abre para a própria pessoa e para quem recebeu a candidatura) =====
 async function mostrarFotos() {
@@ -868,12 +878,9 @@ const acoes = {
   'quiz-frase': (t, b) => { const c = $('#q-sobre'); c.value = (c.value.trim() + (c.value.trim() ? (/[.!?]$/.test(c.value.trim()) ? ' ' : '. ') : '') + t + '.').slice(0, 1500); b.hidden = true; ajustarQuiz(); },
   'baixar-app': () => oferecerApp(),
   'baixar-ja': () => pedidoInstalar ? instalarApp() : oferecerApp(),
-  async 'permitir-avisos'(_, b) { // se falhar, a pergunta continua aberta, com o motivo
-    b.textContent = 'Ativando...';
-    try {
-      if (await ativarAvisos()) { tocar(); dizer('Pronto! As notificações estão ativadas neste celular.'); mostrarConvite(); }
-      $('#dlg-avisos').close();
-    } catch (e) { console.warn(e); $('#avi-p').textContent = traduzir(e); } finally { b.textContent = 'Permitir'; }
+  async 'permitir-avisos'() { // permitiu: fecha na hora, e a ligação termina por trás
+    const falta = await pedirPermissao(); if (falta) { $('#avi-p').textContent = falta; return; }
+    $('#dlg-avisos').close(); tocar(); dizer('Pronto! Notificações permitidas.'); avisosDepois = 0; ligarAvisos();
   },
   'negar-avisos'() { localStorage.setItem('avisos-negou', '1'); $('#dlg-avisos').close(); dizer('Tudo bem. Se mudar de ideia, ative em Perfil.'); },
   async cidade() { await carregarCidades(); $('#cid-campo').innerHTML = campoCidade(); $('#dlg-cidade').showModal(); sugerirCidades($('#cid-campo [data-cidade]')); },
@@ -897,7 +904,7 @@ const acoes = {
   'modo-entrada': m => { emailLogin = $('#e-email').value.trim(); entrada = m; return abrir(); },
   'trocar-senha': () => ir('./?p=senha'),
   'outro-email': () => { emailCodigo = ''; return abrir(); },
-  async 'ativar-avisos'() { if (await ativarAvisos()) { await Promise.all([mostrarEstadoAvisos(), mostrarConvite()]); tocar(); dizer('Pronto! Os avisos estão ativados neste celular.'); } },
+  async 'ativar-avisos'() { const falta = await pedirPermissao(); if (falta) return dizer(falta); tocar(); dizer('Pronto! Notificações permitidas.'); avisosDepois = 0; ligarAvisos(); mostrarEstadoAvisos(); mostrarConvite(); },
   async sair() { await desativarAvisos(); await sb.auth.signOut(); user = perfil = null; minhas = new Set(); proprios = new Set(); achada = null; ['volta', 'quiz', 'cadastro-empresa'].forEach(k => sessionStorage.removeItem(k)); await ir('./'); dizer('Você saiu da conta.'); },
   async 'excluir-conta'() {
     if (!await perguntar('Excluir sua conta?', 'Seu perfil, foto, anúncios, candidaturas e conversas serão apagados. Não dá para desfazer.', 'Excluir tudo')) return;
