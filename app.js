@@ -515,7 +515,7 @@ const telas = {
     const destino = v && !/p=(perfil|senha|pronto|entrar)/.test(v) ? './' + v : './'; // volta para a vaga ou para o anúncio que a pessoa estava abrindo
     sessionStorage.removeItem('volta'); sessionStorage.removeItem('motivo');
     return [`<div class="quiz pronto"><p class="festa" aria-hidden="true">🎉</p><h1>Tudo pronto, ${esc(perfil.nome.split(' ')[0])}!</h1><p>${trab ? 'Agora é só escolher um trabalho e tocar em "Quero esse serviço". Com foto e uma boa descrição, você chama mais atenção.' : 'Agora é só criar seu anúncio. Quem se interessar aparece em "Meus".'}</p>
-      ${instalado() ? '' : `<section class="cartao baixe" id="baixe"><img src="icones/icone-192.png?v=2" alt="" width="64" height="64"><h2>Baixe o aplicativo</h2><p>${trab ? 'Com ele, você recebe no celular as notificações de novas diárias e vagas de emprego.' : 'Com ele, você recebe no celular a notificação quando alguém se candidatar ao seu anúncio.'}</p><button type="button" data-acao="baixar-ja">Baixar aplicativo</button></section>`}
+      ${instalado() ? '' : `<section class="cartao baixe" id="baixe"><img src="icones/icone-192.png?v=3" alt="" width="64" height="64"><h2>Baixe o aplicativo</h2><p>${trab ? 'Com ele, você recebe no celular as notificações de novas diárias e vagas de emprego.' : 'Com ele, você recebe no celular a notificação quando alguém se candidatar ao seu anúncio.'}</p><button type="button" data-acao="baixar-ja">Baixar aplicativo</button></section>`}
       <div class="quiz-lista"><a class="botao${instalado() ? '' : ' claro'}" href="${esc(destino)}">${instalado() ? 'Continuar' : 'Continuar sem baixar'}</a></div></div>`];
 
   },

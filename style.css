@@ -9,7 +9,7 @@ p{margin:0;overflow-wrap:anywhere}a{color:inherit}
 :focus-visible{outline:3px solid #e08a00;outline-offset:2px}main:focus{outline:0}
 .pular{position:absolute;left:-999px}.pular:focus{left:8px;top:8px;background:#fff;color:#10183a;padding:10px;z-index:9}
 header{background:var(--brand);color:#fff;display:flex;align-items:center;gap:12px;padding:10px max(4vw,16px)}
-.marca b{color:#ffc22e;font-weight:900}.marca img{display:block;width:44px;height:auto}.marca span{padding-bottom:7px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 8' preserveAspectRatio='none'%3E%3Cpath d='M4 7C30 1 70 0 98 2C70 3 32 4 4 7z' fill='%23ffc22e'/%3E%3C/svg%3E") 0 100%/100% 8px no-repeat}.marca{display:flex;align-items:center;gap:8px;font:italic 900 27px/1 Barlow,Arial,sans-serif;letter-spacing:-.01em;text-decoration:none;margin-right:auto;padding:8px 0}
+.marca b{color:#ffc22e;font-weight:900}.marca img{display:block;width:48px;height:48px}.marca span{padding-bottom:7px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 8' preserveAspectRatio='none'%3E%3Cpath d='M4 7C30 1 70 0 98 2C70 3 32 4 4 7z' fill='%23ffc22e'/%3E%3C/svg%3E") 0 100%/100% 8px no-repeat}.marca{display:flex;align-items:center;gap:8px;font:italic 900 27px/1 Barlow,Arial,sans-serif;letter-spacing:-.01em;text-decoration:none;margin-right:auto;padding:8px 0}
 nav{display:flex;gap:4px}
 nav a{display:grid;justify-items:center;gap:3px;padding:8px 16px 10px;text-decoration:none;font-weight:600;font-size:16px;position:relative}
 nav a+a{border-left:1px solid #ffffff38}
