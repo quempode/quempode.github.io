@@ -406,7 +406,8 @@ const telas = {
     const campo = `<label class="todo">Seu e-mail<input id="e-email" type="email" autocomplete="username" maxlength="120" required value="${esc(emailLogin)}"></label>`;
     if (entrada === 'criar') return [`<form id="f-criar" class="form estreito"><h1 class="todo">Criar cadastro${OBJETIVOS.includes(lerQuiz().papel) ? ' para ' + lerQuiz().papel : ''}</h1><p class="todo">É grátis e rápido. Coloque seu e-mail e escolha uma senha.</p>
       <label class="todo">Seu e-mail<small>Confira bem: é por ele que você troca a senha se esquecer.</small><input id="e-email" type="email" autocomplete="username" maxlength="120" required value="${esc(emailLogin)}"></label>
-      <label class="todo">Escolha uma senha<small>Pelo menos 8 letras ou números. Não use a mesma senha do seu e-mail.</small><input id="n-senha" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label><label class="marcar todo"><input type="checkbox" data-mostrar="n-senha">Mostrar senha</label>
+      <label class="todo">Escolha uma senha<small>Pelo menos 8 letras ou números. Não use a mesma senha do seu e-mail.</small><input id="n-senha" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+      <label class="todo">Repita a senha<input id="n-senha2" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label><label class="marcar todo"><input type="checkbox" data-mostrar="n-senha,n-senha2">Mostrar senha</label>
       <div class="todo acoes"><button>Cadastrar</button><a class="botao claro" href="./?p=entrar&login=1">Já tenho cadastro</a></div></form>`, foco];
     if (entrada) return [`<form id="f-email" class="form estreito"><h1 class="todo">Criar uma senha nova</h1><p class="todo">Enviamos um código para o seu e-mail. Com ele, você cria outra senha.</p>${campo}
       <div class="todo acoes"><button>Receber código</button><a class="botao claro" href="./?p=entrar&login=1">Já tenho senha</a></div></form>`, foco];
@@ -668,8 +669,15 @@ async function abrir() {
   menu(p === 'inicio' ? '' : p === 'conversa' ? 'meus' : p === 'empresa' ? 'perfil' : p); atualizarNovas();
   let r; try { r = await telas[p](id); } catch (e) { console.warn(e); r = [`<div class="vazio"><p>${esc(traduzir(e))}</p><button data-acao="recarregar">Tentar de novo</button></div>`]; }
   if (n !== vez || !r) return;
-  tela.innerHTML = r[0]; scrollTo(0, 0); r[1]?.(); mostrarLogos();
+  tela.innerHTML = r[0]; scrollTo(0, 0); r[1]?.(); mostrarLogos(); trocarVersao();
 }
+// versão nova publicada: recarrega sozinho, mas nunca no meio de um cadastro, anúncio ou texto sendo escrito
+let versaoVelha = false;
+const trocarVersao = () => {
+  const p = new URLSearchParams(location.search).get('p') || '';
+  if (!versaoVelha || !['', 'inicio', 'ajuda', 'regras', 'privacidade', 'meus', 'marca'].includes(p) || document.querySelector('dialog[open]') || $('#busca')?.value) return;
+  versaoVelha = false; location.reload();
+};
 const voltar = padrao => { const v = sessionStorage.getItem('volta'); sessionStorage.removeItem('volta'); sessionStorage.removeItem('motivo'); return ir('./' + (v ?? padrao)); };
 const jaEntrou = () => { try { return !!localStorage.getItem('ja-entrou'); } catch { return false; } };
 const carregarPerfil = async () => { perfil = user ? await rpc('meu_perfil') : null; if (perfil) try { localStorage.setItem('ja-entrou', '1'); } catch { } };
@@ -710,11 +718,12 @@ const envios = {
   },
   async 'f-criar'() { // cadastro sem código: e-mail e senha, e segue direto para as perguntas
     const email = emailLogin = $('#e-email').value.trim().toLowerCase();
-    const r = await sb.auth.signUp({ email, password: $('#n-senha').value, options: { data: { tem_senha: true } } });
+    if ($('#n-senha').value !== $('#n-senha2').value) { $('#n-senha2').focus(); return dizer('As duas senhas estão diferentes. Digite de novo.'); }
+    const r = await sb.auth.signUp({ email, password: $('#n-senha').value, options: { data: { tem_senha: true, quer: lerQuiz().papel || '' } } }); // quer: escolhe a mensagem de boas-vindas
     if (/already (been )?registered|already exists/i.test(r.error?.message)) { entrada = ''; await ir('./?p=entrar&login=1'); return dizer('Este e-mail já tem cadastro. Entre com a sua senha.'); }
     const d = certo(r); if (!d.session) throw Error('sem sessão');
     user = d.user; entrada = ''; await carregarPerfil();
-    // o e-mail de parabéns usa o modelo "Reset password" do Supabase, que o app não usa para mais nada
+    // o e-mail de boas-vindas (um para quem quer trabalhar, outro para quem quer contratar) usa o modelo "Reset password" do Supabase, que o app não usa para mais nada
     sb.auth.resetPasswordForEmail(email).then(x => { if (x.error) console.warn(x.error); }, e => console.warn(e));
     await ir('./?p=perfil', true); dizer('Parabéns! Cadastro criado. Agora responda algumas perguntas rápidas.');
   },
@@ -900,4 +909,11 @@ try {
   else { user = (await sb.auth.getSession()).data.session?.user || null; await carregarPerfil(); await abrir(); }
 } catch (e) { console.warn(e); tela.innerHTML = `<div class="vazio"><p>${esc(traduzir(e))}</p><a class="botao" href="${esc(location.href)}">Tentar de novo</a></div>`; }
 contarInstalacao();
-if (!LOCAL && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+if (!LOCAL && 'serviceWorker' in navigator) {
+  const sw = navigator.serviceWorker; let jaTinha = !!sw.controller, olhou = Date.now();
+  sw.addEventListener('controllerchange', () => { if (jaTinha) { versaoVelha = true; trocarVersao(); } jaTinha = true; });
+  sw.register('sw.js').then(r => { // ao voltar para o app (ou a cada 10 minutos), vê se saiu versão nova
+    const ver = () => { if (document.hidden || Date.now() - olhou < 60000) return; olhou = Date.now(); r.update().catch(() => { }); };
+    document.addEventListener('visibilitychange', ver); addEventListener('focus', ver); setInterval(ver, 600000);
+  }).catch(() => { });
+}
