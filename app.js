@@ -1,4 +1,4 @@
-// Trampo Certo (empregos e diárias): telas do site. Toda regra importante é conferida de novo no banco (supabase/banco.sql).
+// Dia Ganho (diárias e empregos): telas do site. Toda regra importante é conferida de novo no banco (supabase/banco.sql).
 const C = window.CONFIG, $ = s => document.querySelector(s), tela = $('#tela');
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const MINIMO = 10; // letras na descrição do anúncio (o banco confere também)
@@ -62,7 +62,7 @@ async function avisoDoAparelho() { // a inscrição deste celular, se houver
   if (LOCAL) return localStorage.getItem('aviso-teste');
   try { const reg = await navigator.serviceWorker.getRegistration(); return await reg?.pushManager.getSubscription() || null; } catch { return null; }
 }
-// som curto do Trampo Certo quando chega aviso com o app aberto (com o app fechado, quem toca é o celular)
+// som curto do Dia Ganho quando chega aviso com o app aberto (com o app fechado, quem toca é o celular)
 let audio;
 document.addEventListener('pointerdown', () => { // o navegador só libera som depois do primeiro toque
   try { audio ||= new AudioContext(); if (audio.state === 'suspended') audio.resume(); } catch { }
@@ -81,7 +81,7 @@ navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.chegou) 
 // Criar uma nova é a parte que às vezes falha no Android, então reaproveitamos a que existe e, se faltar, tentamos sozinhos.
 let avisosLigados = false, ligandoAvisos = null, avisosDepois = 0;
 const permitiuAvisos = () => LOCAL ? !!localStorage.getItem('aviso-teste') : podeAvisar() && Notification.permission === 'granted';
-const PASSOS = () => instalado() ? 'As notificações estão bloqueadas neste celular. Segure o dedo no ícone do Trampo Certo, toque em "Informações do app", depois em "Notificações", e ligue. Volte aqui: os avisos ligam sozinhos.' : 'As notificações estão bloqueadas neste navegador. Toque no desenho ao lado do endereço, depois em "Permissões" e "Notificações", e escolha Permitir. Volte aqui: os avisos ligam sozinhos.';
+const PASSOS = () => instalado() ? 'As notificações estão bloqueadas neste celular. Segure o dedo no ícone do Dia Ganho, toque em "Informações do app", depois em "Notificações", e ligue. Volte aqui: os avisos ligam sozinhos.' : 'As notificações estão bloqueadas neste navegador. Toque no desenho ao lado do endereço, depois em "Permissões" e "Notificações", e escolha Permitir. Volte aqui: os avisos ligam sozinhos.';
 async function inscrever() {
   if (LOCAL) return { endpoint: localStorage.getItem('aviso-teste'), keys: { p256dh: 'chave-de-teste-123', auth: 'segredo-teste' } };
   for (const espera of [1, 2, 3, 5, 8, 13, 0]) {
@@ -132,8 +132,8 @@ function oferecerApp() {
 async function instalarApp() {
   const p = pedidoInstalar; if (!p) return; pedidoInstalar = null; $('#instalar').close();
   p.prompt(); if ((await p.userChoice).outcome !== 'accepted') return;
-  const b = $('#baixe'); if (b) $('.pronto .quiz-lista a').textContent = 'Continuar', b.innerHTML = '<h2>Agora abra o aplicativo</h2><p>Em instantes o Trampo Certo aparece na tela do seu celular. Abra por lá e toque em "Permitir" para receber as notificações.</p>';
-  else dizer('Pronto! Em instantes o Trampo Certo aparece na tela do seu celular. Abra por lá.');
+  const b = $('#baixe'); if (b) $('.pronto .quiz-lista a').textContent = 'Continuar', b.innerHTML = '<h2>Agora abra o aplicativo</h2><p>Em instantes o Dia Ganho aparece na tela do seu celular. Abra por lá e toque em "Permitir" para receber as notificações.</p>';
+  else dizer('Pronto! Em instantes o Dia Ganho aparece na tela do seu celular. Abra por lá.');
 }
 // no aplicativo instalado: pergunta uma vez se a pessoa quer notificações. Quem nega liga depois em Perfil
 let perguntouAvisos = false;
@@ -235,7 +235,7 @@ function marcarPonto(p, margem) {
   $('#v-ponto-ver').innerHTML = p ? `<p class="bom">Local marcado${margem ? `, com margem de uns ${margem} metros` : ''}.</p><div class="acoes">${botaoMapa(p)}<button type="button" class="link" data-acao="tirar-ponto">Tirar</button></div>` : '';
   $('#v-ponto-usar').textContent = p ? 'Marcar de novo' : 'Usar minha localização';
 }
-const botaoZap = (numero, nome, titulo) => numero ? `<a class="botao verde" target="_blank" rel="noopener" href="${esc(zap(numero, `Olá, ${nome}! Fechamos o serviço "${titulo}" no Trampo Certo.`))}">Conversar no WhatsApp</a>` : '';
+const botaoZap = (numero, nome, titulo) => numero ? `<a class="botao verde" target="_blank" rel="noopener" href="${esc(zap(numero, `Olá, ${nome}! Fechamos o serviço "${titulo}" no Dia Ganho.`))}">Conversar no WhatsApp</a>` : '';
 const botaoContratar = (vaga, com, nome) => `<button type="button" data-acao="contratar" data-id="${esc(vaga)}" data-com="${esc(com)}" data-nome="${esc(nome)}">Contratar</button>`;
 // notas de 1 a 5 depois do serviço
 const estrelas = n => '★'.repeat(n) + '☆'.repeat(5 - n);
@@ -324,14 +324,14 @@ const lerNascimento = t => { const [, d, m, a] = /^(\d\d)\/(\d\d)\/(\d{4})$/.exe
 function erroNascimento(t) {
   const iso = lerNascimento(t); if (!iso) return 'Confira a data de nascimento. Exemplo: 25/03/1990.';
   const h = new Date(), ate = a => `${h.getFullYear() - a}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`;
-  return iso > ate(18) ? 'O Trampo Certo é só para maiores de 18 anos.' : iso < ate(100) ? 'Confira o ano de nascimento.' : '';
+  return iso > ate(18) ? 'O Dia Ganho é só para maiores de 18 anos.' : iso < ate(100) ? 'Confira o ano de nascimento.' : '';
 }
 const lerQuiz = () => { try { return JSON.parse(sessionStorage.getItem('quiz')) || {}; } catch { return {}; } };
 const guardarQuiz = q => sessionStorage.setItem('quiz', JSON.stringify(q));
 const passosQuiz = q => q.papel === 'contratar' ? ['papel', 'cidade', 'nome', 'zap', 'sexo', 'como', 'fim'] : ['papel', 'cidade', 'nome', 'zap', 'voce', 'avisos', 'sobre', ...(q.papel === 'ambos' ? ['como'] : []), 'fim'];
 function telaQuiz() {
   const q = lerQuiz(), passos = passosQuiz(q), n = Math.min(q.n || 0, passos.length - 1), passo = passos[n], nome = esc((q.nome || '').split(' ')[0]);
-  cabecalho('Seu cadastro', 'Seu cadastro no Trampo Certo.');
+  cabecalho('Seu cadastro', 'Seu cadastro no Dia Ganho.');
   const escolha = (tipo, campo, valor, desenho, titulo, texto, marcado) => `<label class="escolha"><input type="${tipo}" name="${campo}" value="${esc(valor)}" ${marcado ? 'checked' : ''}><span class="desenho" aria-hidden="true">${desenho}</span><span><b>${titulo}</b>${texto ? `<small>${texto}</small>` : ''}</span></label>`;
   const [pergunta, ajuda, corpo, botao] = {
     papel: () => ['O que você procura?', 'Toque em uma opção. Dá para mudar depois.', `<div class="escolhas">${Object.entries(PAPEIS).map(([k, [d, t, x]]) => escolha('radio', 'q-papel', k, d, t, x, q.papel === k)).join('')}</div>`, 'Continuar'],
@@ -343,7 +343,7 @@ function telaQuiz() {
     voce: () => ['Seu sexo e sua idade', 'Quem anunciou vê isso quando você se candidata.', `<div class="escolhas">${Object.entries(SEXOS).map(([k, t]) => escolha('radio', 'q-sexo', k, { feminino: '👩', masculino: '👨', nao: '🙂' }[k], t, '', q.sexo === k)).join('')}</div><label>Data de nascimento<input id="q-nasc" class="grande nasc" inputmode="numeric" required maxlength="10" autocomplete="off" placeholder="dia/mês/ano" value="${esc(q.nasc)}"></label><p class="fraco">Só a idade aparece, nunca a data.</p>`, 'Continuar'],
     avisos: () => ['Que tipo de trabalho você quer?', 'Pode marcar vários. ' + (LOCAL || window.CONFIG?.chaveAvisos ? 'A gente avisa quando aparecer um novo.' : 'Em breve, a gente avisa no celular quando aparecer um novo.'), `<div class="escolhas duas">${areas.map(({ area: t, servicos: s }) => escolha('checkbox', 'q-avisos', t, desenho(t), esc(t), esc(s.slice(0, 3).join(', ')), q.avisos?.includes(t))).join('')}</div><button type="button" class="claro" data-acao="quiz-todos">Marcar todos</button>`, 'Continuar'],
     sobre: () => ['Fale um pouco sobre você', 'Onde já trabalhou e por quanto tempo? O que sabe fazer? É isso que ajuda você a ser escolhido.', `<div class="frases">${FRASES.map(f => `<button type="button" class="claro" data-acao="quiz-frase" data-id="${f}">+ ${f}</button>`).join('')}</div><textarea id="q-sobre" aria-label="Sobre você" rows="6" maxlength="1500" placeholder="Ex.: Trabalhei dois anos em mercado e faço faxina em casas.">${esc(q.sobre)}</textarea><p class="fraco">Não escreva CPF nem endereço.</p>`, 'Continuar'],
-    fim: () => [`Falta só confirmar, ${nome}!`, 'O Trampo Certo é só para maiores de idade.', `<label class="escolha"><input id="q-aceito" type="checkbox" required><span><b>Tenho 18 anos ou mais</b><small>E aceito as <a href="./?p=regras" target="_blank">regras de uso</a> e a <a href="./?p=privacidade" target="_blank">política de privacidade</a>.</small></span></label>`, q.papel !== 'trabalhar' && q.como === 'pj' ? 'Continuar para o CNPJ' : 'Concluir cadastro'],
+    fim: () => [`Falta só confirmar, ${nome}!`, 'O Dia Ganho é só para maiores de idade.', `<label class="escolha"><input id="q-aceito" type="checkbox" required><span><b>Tenho 18 anos ou mais</b><small>E aceito as <a href="./?p=regras" target="_blank">regras de uso</a> e a <a href="./?p=privacidade" target="_blank">política de privacidade</a>.</small></span></label>`, q.papel !== 'trabalhar' && q.como === 'pj' ? 'Continuar para o CNPJ' : 'Concluir cadastro'],
   }[passo]();
   return [`<form id="f-quiz" class="quiz" data-passo="${passo}"><div class="andamento"><p class="fraco">Pergunta ${n + 1} de ${passos.length}</p><progress max="${passos.length}" value="${n + 1}" aria-label="Andamento do cadastro"></progress></div>
     <h1>${pergunta}</h1><p class="fraco">${ajuda}</p>${corpo}
@@ -400,7 +400,7 @@ let achada; // empresa que acabou de ser buscada na Receita e ainda não foi sal
 const telas = {
   async inicio() {
     await carregarCidades(); const aqui = cidadeAtual();
-    cabecalho(`Trampo Certo: empregos e diárias em ${nomeCidade(aqui)}`, `Trampo Certo: empregos e diárias em ${nomeCidade(aqui)}: limpeza, babá, construção, comércio e roça. Candidate-se de graça.`);
+    cabecalho(`Dia Ganho: diárias e empregos em ${nomeCidade(aqui)}`, `Dia Ganho: diárias e empregos em ${nomeCidade(aqui)}: limpeza, babá, construção, comércio e roça. Candidate-se de graça.`);
     let destaque; [vagas, , , destaque] = await Promise.all([rpc('vagas_abertas'), carregarAreas(), carregarProprios(), rpc('empresas_destaque').catch(e => { console.warn(e); return []; })]);
     vagas = vagas.filter(v => !v.cidade || v.cidade.codigo === aqui.codigo);
     destaque.forEach(e => LOGOS.set(e.codigo, e.logo));
@@ -424,7 +424,7 @@ const telas = {
     if (perfil && !perfil.bloqueado) minhas = new Set((await Promise.all([rpc('minhas_candidaturas'), carregarProprios()]))[0].map(x => x.id));
     const fim = new Date(Math.min(new Date(v.ate), v.inicio ? new Date(v.inicio + 'T23:59:59-04:00') : Infinity)).toISOString();
     const onde = v.cidade || cidadeAtual();
-    cabecalho(`${v.titulo} em ${nomeCidade(onde)} | Trampo Certo`, `${v.titulo}: ${v.lugar}. ${quando(v)}.`, '?vaga=' + v.id, {
+    cabecalho(`${v.titulo} em ${nomeCidade(onde)} | Dia Ganho`, `${v.titulo}: ${v.lugar}. ${quando(v)}.`, '?vaga=' + v.id, {
       '@context': 'https://schema.org', '@type': 'JobPosting', title: v.titulo, description: `<p>${esc(v.detalhes || v.titulo)}</p><p>${esc(v.lugar)}. ${quando(v)}.</p>`,
       datePosted: v.publicada, validThrough: fim, ...(v.forma !== 'emprego' && { employmentType: v.forma === 'diaria' ? 'PER_DIEM' : 'CONTRACTOR' }), hiringOrganization: { '@type': 'Organization', name: v.quem },
       jobLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', addressLocality: onde.nome, addressRegion: onde.uf, addressCountry: 'BR' } },
@@ -489,7 +489,7 @@ const telas = {
   async marca(id) {
     const e = id && await rpc('pagina_empresa', { qual: id });
     if (!e) { cabecalho('Empresa', 'Página da empresa.'); return [`<div class="estreito">${vazio('Esta página não está disponível.', './', 'Ver vagas abertas')}</div>`]; }
-    cabecalho(`${e.nome} | Trampo Certo`, `Vagas e serviços de ${e.nome}.`, '?p=marca&id=' + e.codigo); LOGOS.set(e.codigo, e.logo);
+    cabecalho(`${e.nome} | Dia Ganho`, `Vagas e serviços de ${e.nome}.`, '?p=marca&id=' + e.codigo); LOGOS.set(e.codigo, e.logo);
     return [`<section class="cartao marca-topo">${logo(e.codigo, e.nome)}<div><h1>${esc(e.nome)}</h1><span class="conferida">Empresa verificada</span>${e.atividade ? `<p class="fraco">${esc(e.atividade)}</p>` : ''}${e.cidade ? `<p class="fraco">${esc(e.cidade)}</p>` : ''}</div></section>
       <section class="secao"><h2>Vagas abertas</h2>${e.vagas.length ? `<div class="grade">${e.vagas.map(v => `<article class="cartao">${resumo(v)}<div class="acoes"><a class="botao" href="./?vaga=${esc(v.id)}">Ver anúncio</a></div></article>`).join('')}</div>` : vazio('Esta empresa não tem vaga aberta agora.', './', 'Ver outras vagas')}</section>`];
   },
@@ -576,14 +576,14 @@ const telas = {
     cabecalho('Conversa', 'Conversa sobre o anúncio.');
     return [`<section class="conversa"><div class="conversa-topo"><a class="botao claro" href="./?p=meus">Voltar</a><div><h1>${esc(c.nome)}</h1><p class="fraco">${esc(c.titulo)}</p>${notaDe(c.nota)}</div><button type="button" class="claro" data-acao="denunciar-conversa">Denunciar</button></div><div id="acordo" class="faixa-acordo" hidden></div>${CONVITE}
       <ol id="mensagens" role="log" aria-label="Mensagens" tabindex="0">${l.length ? l.map(balao).join('') : ''}</ol>${l.length ? '' : '<p class="fraco" id="conversa-vazia">Nenhuma mensagem ainda. Diga oi e combine os detalhes.</p>'}
-      ${c.fechada ? '<p class="aviso">Esta pessoa não está mais no Trampo Certo.</p>' : `<form id="f-mensagem"><textarea id="m-texto" aria-label="Sua mensagem" rows="1" maxlength="1000" required placeholder="Escreva sua mensagem"></textarea><button>Enviar</button></form>`}
+      ${c.fechada ? '<p class="aviso">Esta pessoa não está mais no Dia Ganho.</p>' : `<form id="f-mensagem"><textarea id="m-texto" aria-label="Sua mensagem" rows="1" maxlength="1000" required placeholder="Escreva sua mensagem"></textarea><button>Enviar</button></form>`}
       <p id="restam" class="aviso" role="status" hidden></p><p class="fraco">Só mensagens de texto. O WhatsApp é liberado depois de contratar. Nunca pague para conseguir uma vaga.</p></section>`, () => {
       mostrarAcordo(c); const m = $('#mensagens'); m.scrollTop = m.scrollHeight; mostrarConvite(); atualizarNovas();
       relogioConversa = setInterval(() => { if (document.visibilityState === 'visible') buscarMensagens().catch(e => console.warn(e)); }, 5000);
     }];
   },
   async ajuda() {
-    cabecalho('Como funciona', 'Como usar o Trampo Certo em 3 passos, para quem quer trabalhar e para quem quer contratar, e as dúvidas mais comuns.', '?p=ajuda');
+    cabecalho('Como funciona', 'Como usar o Dia Ganho em 3 passos, para quem quer trabalhar e para quem quer contratar, e as dúvidas mais comuns.', '?p=ajuda');
     const passos = {
       trabalhar: [['Encontre um serviço', 'Veja os anúncios, escolha um e toque para se candidatar. Conte o que você sabe fazer.'], ['Converse pelo chat', 'Combine valor, horário, transporte e comida com quem anunciou.'], ['Feche e faça o serviço', 'Quando contratarem você, chega um aviso e o WhatsApp é liberado. No fim, cada um dá uma nota para o outro.']],
       contratar: [['Anuncie o serviço', `Diga o que precisa, onde, quando e quanto paga. O anúncio passa por uma conferência de 15 a 30 minutos${GRATIS ? '' : ' e você paga por Pix depois de aceito'}.`], ['Escolha a pessoa', 'Veja o perfil e a nota de quem se candidatou e tire as dúvidas pelo chat.'], ['Toque em Contratar', 'A pessoa é avisada e o WhatsApp é liberado para os dois. No fim, cada um dá uma nota para o outro.']] };
@@ -591,7 +591,7 @@ const telas = {
     const seguir = k => perfil ? `<a class="botao" href="${botao[k][0]}">${botao[k][1]}</a>` : `<div class="acoes"><button type="button" data-acao="cadastrar" data-id="${k}">${user ? 'Continuar meu cadastro' : `Criar cadastro para ${k}`}</button>${user ? '' : '<a class="botao claro" href="./?p=entrar&login=1">Já tenho cadastro</a>'}</div>`;
     const duvidas = [
       ['É grátis?', `Para quem quer trabalhar, sim: ver os anúncios e se candidatar não custa nada. ${GRATIS ? 'Para quem anuncia, também é grátis no lançamento. Vamos avisar antes de começar a cobrar.' : 'Quem anuncia paga por Pix, só depois que o anúncio é aceito. Os valores estão nas <a href="./?p=regras">Regras de uso</a>.'}`],
-      ['Como recebo pelo serviço?', 'Quem contratou paga direto para você, do jeito que os dois combinarem: Pix, dinheiro ou outra forma. O Trampo Certo não recebe nem guarda esse dinheiro. Combine o valor e o dia do pagamento antes de começar.'],
+      ['Como recebo pelo serviço?', 'Quem contratou paga direto para você, do jeito que os dois combinarem: Pix, dinheiro ou outra forma. O Dia Ganho não recebe nem guarda esse dinheiro. Combine o valor e o dia do pagamento antes de começar.'],
       ['Quem vê meu WhatsApp?', 'Seu número não aparece no anúncio nem na candidatura. Ele só é liberado entre você e a outra pessoa quando a contratação é fechada. O responsável pelo app vê o contato de quem anuncia, para conferir.'],
       ['Preciso pagar para conseguir uma vaga?', 'Não. Se alguém pedir dinheiro, não pague. Abra o anúncio ou a conversa e toque em Denunciar.'],
       ['Como funciona a nota?', 'Depois da contratação, cada um dá de 1 a 5 estrelas para o outro: no último dia da diária e depois de 7 dias no emprego. Os outros veem só a média e o total de avaliações.'],
@@ -603,7 +603,7 @@ const telas = {
   },
   async regras() {
     await carregarAreas().catch(() => { });
-    cabecalho('Regras de uso', 'Regras de uso do Trampo Certo.', '?p=regras');
+    cabecalho('Regras de uso', 'Regras de uso do Dia Ganho.', '?p=regras');
     return [`<article class="leitura estreito"><h1>Regras de uso</h1>${dono()}
       <p>O app aproxima quem precisa de um serviço de quem quer trabalhar. Não contratamos, não pagamos e não intermediamos o trabalho: o acordo é entre as duas pessoas.</p>
       <h2>Para todos</h2><ul><li>É preciso ter 18 anos ou mais.</li><li>Use dados verdadeiros e trate as pessoas com respeito, inclusive nas mensagens.</li><li>Não conferimos documentos nem antecedentes. Peça referências, principalmente para cuidar de crianças e idosos.</li></ul>
@@ -612,7 +612,7 @@ const telas = {
       <h2>Contratação</h2><ul><li>Converse e feche o acordo pelo app. Antes da resposta, quem se candidatou pode mandar até 3 mensagens.</li><li>Ao tocar em Contratar, a pessoa é avisada e o WhatsApp é liberado para os dois. O anúncio sai do ar quando as vagas dele são preenchidas.</li><li>Depois do serviço, cada um pode dar de 1 a 5 estrelas para o outro. Seja justo: a nota deve falar só do serviço. Combinar notas falsas pode levar a bloqueio.</li></ul><h2>Anúncios</h2><ul><li>Todo anúncio passa por conferência e pode ser recusado ou retirado se quebrar as regras.</li><li>Quem quebrar as regras pode ser bloqueado.</li>${RAPIDO ? `<li>Serviço rápido: ${dinheiro(PRECO_RAPIDO)}, 3 dias no ar. É só para pessoa física, 1 por mês. Depois dele, use Diária.</li>` : ''}${[['diaria', 'Diária'], ['emprego', 'Emprego']].map(([k, nome]) => `<li>${nome}: ${[1, 2, 3].map(s => `${plural(s, 'semana', 'semanas')} por ${dinheiro(PRECOS[k][s][0])}, ou ${dinheiro(PRECOS[k][s][1])} no urgente`).join('; ')}.</li>`).join('')}<li>Plano ${PLANO.nome} para empresas: ${dinheiro(PLANO.valor)} por 30 dias, com selo de verificada e ${PLANO.anuncios} anúncios por mês, até ${PLANO.urgentes} deles urgentes. Os anúncios não acumulam de um mês para o outro, e o plano não renova sozinho.</li><li>O selo de empresa verificada aparece para quem tem o CNPJ conferido e um plano mensal ativo.</li>${GRATIS ? '<li>No lançamento, anunciar é grátis. Avisaremos antes de começar a cobrar.</li>' : '<li>O pagamento é por Pix, só depois que o anúncio for aceito. Ele vai ao ar quando o pagamento for confirmado.</li>'}<li>O tempo conta a partir da entrada no ar. Diárias saem da lista depois da data de início.</li></ul><p class="fraco">Atualizado em 24 de dezembro de 2026.</p></article>`];
   },
   async privacidade() {
-    cabecalho('Privacidade', 'Como o Trampo Certo usa seus dados.', '?p=privacidade');
+    cabecalho('Privacidade', 'Como o Dia Ganho usa seus dados.', '?p=privacidade');
     return [`<article class="leitura estreito"><h1>Privacidade</h1>${dono()}
       <h2>O que guardamos</h2><ul><li>E-mail, senha (guardada em código, ninguém consegue ler), nome, WhatsApp, cidade e, se for o caso, nome da empresa.</li><li>De quem cadastra empresa: CNPJ e os dados públicos dela na Receita (nome, atividade, endereço, telefone e e-mail), além da logo, se colocar.</li><li>De quem marca o local do serviço: o ponto no mapa. O app só lê a localização quando você toca no botão, e o ponto é apagado se você tirar ou excluir a conta.</li><li>Foto e descrição, se você quiser informar.</li><li>Sexo, se quiser dizer. Não aparece nos anúncios, só para quem recebe sua candidatura.</li><li>Data de nascimento de quem quer trabalhar. Para quem anunciou, aparece só a idade.</li><li>Seus anúncios, candidaturas, mensagens e denúncias.</li><li>As notas que você deu e recebeu depois dos serviços.</li><li>Quantos celulares têm o app, com um número sorteado que não mostra de quem é.</li></ul>
       <h2>Para que usamos</h2><p>Para você entrar no app, publicar anúncios e se candidatar, e para evitar golpes. Não vendemos seus dados.</p>
